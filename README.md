@@ -16,7 +16,7 @@ From power-on to the desktop, in the order a computer shows them:
 | **5. Desktop** | |
 | ![Desktop](docs/screenshots/5-desktop.png) | |
 
-## Requirements (Arch / CachyOS)
+## Made On Linux (Arch / CachyOS) 
 
 ```sh
 sudo pacman -S clang lld make git python mtools util-linux cpio gcc qemu-full
