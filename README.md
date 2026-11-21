@@ -1,6 +1,6 @@
 # Syluxium
 
-A from-scratch x86_64 operating system written in C++20: monolithic kernel,
+A from-scratch x86_64 operating system written in C,C++20, and Python: monolithic kernel,
 booted by [Limine](https://github.com/limine-bootloader/limine).
 
 ## Screenshots
