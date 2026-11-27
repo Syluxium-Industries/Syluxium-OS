@@ -537,7 +537,7 @@ $(TESTS_DIR)/winbox32.exe: $(TESTS_DIR)/winhello32.exe
 
 $(DEBIAN_STAMP): tools/debian-fetch.py Makefile
 	@echo "  DEB   $(DEBIAN_PKGS) (+ dependencies, Debian $(DEBIAN_SUITE))"
-	@python3 tools/waydroid-index.py deps/debian $(DEBIAN_SUITE) && python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(DEBIAN_ROOT) --cache deps/debian --dpkg-db --exclude $(DEBIAN_EXCLUDE) --repo "$(TRINITY_REPO)" --repo "$(DEBIAN_CONTRIB_REPO)" --repo "$(DEBIAN_NONFREE_REPO)" --repo "$(WAYDROID_REPO)" $(DEBIAN_PKGS) $(TRINITY_PKGS)
+	@python3 tools/waydroid-index.py deps/debian $(DEBIAN_SUITE) && python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(DEBIAN_ROOT) --cache deps/debian --dpkg-db --divert /usr/lib/os-release=/usr/lib/os-release.debian --exclude $(DEBIAN_EXCLUDE) --repo "$(TRINITY_REPO)" --repo "$(DEBIAN_CONTRIB_REPO)" --repo "$(DEBIAN_NONFREE_REPO)" --repo "$(WAYDROID_REPO)" $(DEBIAN_PKGS) $(TRINITY_PKGS)
 	@touch $@
 
 # Debian's install scripts, run once per package set (fake root, no sudo).
