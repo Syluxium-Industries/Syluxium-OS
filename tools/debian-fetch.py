@@ -205,6 +205,22 @@ def record_dpkg(members: dict, out: str, paths: list) -> None:
         f.write("\n".join(entry) + "\n\n")
 
 
+# Files of Debian's that Syluxium replaces with its own (--divert): Debian's
+# copy is unpacked under the other name and the diversion recorded for dpkg,
+# so a later upgrade of the package puts its new copy there too instead of
+# over Syluxium's file (base-files' /usr/lib/os-release would turn the
+# system's name back into Debian's).
+DIVERSIONS = {}
+
+
+def record_diversions(out: str) -> None:
+    # dpkg's format: the file's path, where the packages' copy goes, and who
+    # diverted it (":" = the system itself, so every package's copy moves).
+    with open(os.path.join(out, "var/lib/dpkg/diversions"), "w") as f:
+        for path, to in sorted(DIVERSIONS.items()):
+            f.write(f"/{path}\n/{to}\n:\n")
+
+
 def extract(deb: str, out: str, dpkg_db: bool = False) -> int:
     count = 0
     parts = ar_members(deb)
@@ -218,7 +234,7 @@ def extract(deb: str, out: str, dpkg_db: bool = False) -> int:
                 paths.append(rel.rstrip("/"))
             if not rel or rel.startswith(SKIP_PREFIXES) or ".." in rel.split("/"):
                 continue
-            dest = os.path.join(out, rel)
+            dest = os.path.join(out, DIVERSIONS.get(rel, rel))
             if m.isdir():
                 if not os.path.lexists(dest):
                     os.makedirs(dest, exist_ok=True)
@@ -261,10 +277,18 @@ def main() -> None:
                     help="only the named packages, not their dependencies (to pick files out of them)")
     ap.add_argument("--dpkg-db", action="store_true",
                     help="also write /var/lib/dpkg (status, install scripts, file lists): packages 'unpacked'")
+    ap.add_argument("--divert", action="append", default=[], metavar="PATH=OTHER",
+                    help="unpack the packages' PATH as OTHER and record the diversion for dpkg "
+                         "(with --dpkg-db): Syluxium ships its own PATH")
     ap.add_argument("packages", nargs="+")
     args = ap.parse_args()
     global ARCH
     ARCH = args.arch
+    for d in args.divert:
+        path, _, to = d.partition("=")
+        if not to or not args.dpkg_db:
+            ap.error("--divert takes PATH=OTHER and needs --dpkg-db")
+        DIVERSIONS[path.strip("/")] = to.strip("/")
 
     os.makedirs(args.cache, exist_ok=True)
     if os.path.exists(args.out):
@@ -286,8 +310,15 @@ def main() -> None:
             os.makedirs(os.path.join(d, sub), exist_ok=True)
         for f in ("status", "available", "diversions", "statoverride"):
             open(os.path.join(d, f), "a").close()
+        record_diversions(args.out)
     for name in order:
         total += extract(download(index, name, args.cache), args.out, args.dpkg_db)
+    # Until Syluxium's own file is copied over it, a diverted path holds
+    # Debian's copy too: install scripts that run in between read it.
+    for path, to in DIVERSIONS.items():
+        src, dest = os.path.join(args.out, to), os.path.join(args.out, path)
+        if os.path.isfile(src) and not os.path.lexists(dest):
+            shutil.copy2(src, dest)
     if args.dpkg_db:
         # Packages Syluxium leaves out on purpose (systemd, udev, Mesa, ...):
         # empty placeholders, installed and held, so apt sees no broken

@@ -28,8 +28,14 @@ def human(n):
 
 # ---- the machine ----
 def os_version():
-    v = read("/etc/syluxium-release") or "Syluxium"
-    return v
+    # The name and version every other program reports too (os-release).
+    for path in ("/etc/os-release", "/usr/lib/os-release"):
+        for line in read(path).splitlines():
+            if line.startswith("PRETTY_NAME="):
+                name = line.split("=", 1)[1].strip().strip("\"'")
+                if name:
+                    return name
+    return "Syluxium"
 
 
 def cpu_info():
