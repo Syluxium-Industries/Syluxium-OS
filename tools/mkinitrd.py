@@ -95,12 +95,43 @@ exec switch_root /newroot /sbin/init
 
 
 def needed(path):
-    out = subprocess.run(["readelf", "-d", path], capture_output=True, text=True).stdout
-    libs = []
-    for line in out.splitlines():
-        if "(NEEDED)" in line and "[" in line:
-            libs.append(line.split("[", 1)[1].split("]", 1)[0])
-    return libs
+    """The shared libraries an ELF file needs (its DT_NEEDED entries), read
+    directly (64-bit little-endian x86 files), so the builder also runs on a
+    Syluxium system without binutils (the kernel update hook)."""
+    import struct
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return []
+    phoff, = struct.unpack_from("<Q", data, 0x20)
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+    loads, dynamic = [], None
+    for i in range(phnum):
+        p_type, _, p_offset, p_vaddr, _, p_filesz, _, _ = struct.unpack_from("<IIQQQQQQ", data, phoff + i * phentsize)
+        if p_type == 1:
+            loads.append((p_vaddr, p_offset, p_filesz))
+        elif p_type == 2:
+            dynamic = (p_offset, p_filesz)
+    if not dynamic:
+        return []
+
+    def file_offset(vaddr):
+        for va, off, size in loads:
+            if va <= vaddr < va + size:
+                return off + vaddr - va
+        return None
+    strtab, names = None, []
+    for i in range(dynamic[1] // 16):
+        tag, val = struct.unpack_from("<qQ", data, dynamic[0] + i * 16)
+        if tag == 0:
+            break
+        if tag == 5:
+            strtab = file_offset(val)
+        elif tag == 1:
+            names.append(val)
+    if strtab is None:
+        return []
+    return [data[strtab + n:data.index(b"\0", strtab + n)].decode() for n in names]
 
 
 def find_lib(rootfs, name):

@@ -162,6 +162,25 @@ if [ -b "$esp" ]; then
     mount -t vfat -o rw,noatime "$esp" /boot/efi 2>/dev/null
 fi
 
+# ---- live stick: the system partition (the last one) grows to fill the
+# stick, once (the image is made only as large as the system); Android and
+# downloads get the room. Online: ext4 grows while mounted. ----
+if grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline && [ ! -e /var/lib/syluxium/live-grown ]; then
+    (
+        rootdev=$(readlink -f /dev/disk/by-label/SYLUXLIVE)
+        name=${rootdev##*/}
+        disk=/dev/$(lsblk -no PKNAME "$rootdev" 2>/dev/null)
+        if [ "$(cat "/sys/class/block/$name/partition" 2>/dev/null)" = 3 ] && [ -b "$disk" ]; then
+            before=$(cat "/sys/class/block/$name/size")
+            echo ", +" | sfdisk --force --no-reread -q -N 3 "$disk" &&
+                partx -u -n 3 "$disk" &&
+                resize2fs "$rootdev"
+            echo "grown from $before to $(cat "/sys/class/block/$name/size") sectors"
+        fi
+        mkdir -p /var/lib/syluxium && touch /var/lib/syluxium/live-grown
+    ) > /var/log/syluxium-grow.log 2>&1 &
+fi
+
 step "network" "Starting the network"
 # ---- firewall: nothing from outside gets in unless this computer asked
 # (/etc/syluxium/firewall.nft; boot option "nofirewall" leaves it off) ----

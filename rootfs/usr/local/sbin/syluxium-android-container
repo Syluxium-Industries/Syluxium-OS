@@ -100,11 +100,59 @@ with open('/dev/binderfs/binder-control', 'rb') as f:
     done
 }
 
+# Android's system images that come with Syluxium (compressed): unpacked once
+# onto the system disk, where Waydroid finds them (/etc/waydroid-extra/images)
+# instead of downloading. Progress lines in the download's format for the
+# setup window: "[Unpacking] 123.4 MB/2279.4 MB".
+BUNDLED=/usr/share/syluxium/android
+IMAGES=/var/lib/syluxium/android-images
+link_images() { # (not over a real folder: a test disk mounted there)
+    mkdir -p /etc/waydroid-extra
+    [ -L /etc/waydroid-extra/images ] || [ ! -e /etc/waydroid-extra/images ] || return 0
+    ln -sfn "$IMAGES" /etc/waydroid-extra/images
+}
+unpack_bundled() {
+    [ -f "$BUNDLED/system.img.xz" ] && [ -f "$BUNDLED/vendor.img.xz" ] || return 0
+    # (images already placed there by hand or a test disk: those are used)
+    [ ! -L /etc/waydroid-extra/images ] && [ -f /etc/waydroid-extra/images/system.img ] && return 0
+    if [ -f "$IMAGES/system.img" ] && [ -f "$IMAGES/vendor.img" ] &&
+       cmp -s "$BUNDLED/VERSION" "$IMAGES/VERSION"; then
+        link_images
+        return 0
+    fi
+    total=$(cat "$BUNDLED/SIZES")
+    mkdir -p "$IMAGES"
+    free=$(( $(df -P -k "$IMAGES" | awk 'NR == 2 { print $4 }') * 1024 ))
+    if [ "$free" -lt $(( total + 300 * 1048576 )) ]; then
+        echo "Not enough free space for Android: it needs $(( total / 1048576 + 300 )) MB on the system disk." >&2
+        return 1
+    fi
+    rm -f "$IMAGES"/*.img "$IMAGES/VERSION"
+    done_bytes=0
+    for t in system vendor; do
+        xz -dc "$BUNDLED/$t.img.xz" > "$IMAGES/$t.img.part" &
+        xzpid=$!
+        while kill -0 $xzpid 2>/dev/null; do
+            now=$(( done_bytes + $(stat -c %s "$IMAGES/$t.img.part" 2>/dev/null || echo 0) ))
+            printf '[Unpacking] %d.0 MB/%d.0 MB\r' $(( now / 1048576 )) $(( total / 1048576 ))
+            sleep 1
+        done
+        wait $xzpid || { echo "Unpacking $t.img failed" >&2; rm -f "$IMAGES/$t.img.part"; return 1; }
+        mv "$IMAGES/$t.img.part" "$IMAGES/$t.img"
+        done_bytes=$(( done_bytes + $(stat -c %s "$IMAGES/$t.img") ))
+    done
+    printf '[Unpacking] %d.0 MB/%d.0 MB\n' $(( total / 1048576 )) $(( total / 1048576 ))
+    cp "$BUNDLED/VERSION" "$IMAGES/VERSION"
+    link_images
+}
+
 case "$1" in
 init)
     mkdir -p /var/lib/waydroid
     setup_binder || echo "binderfs devices could not be made" >&2
-    # Vanilla LineageOS images (no Google apps); waydroid prints its download progress.
+    unpack_bundled || exit 1
+    # Vanilla LineageOS images (no Google apps): the ones Syluxium brings, or
+    # downloaded (waydroid prints its download progress).
     waydroid init -s VANILLA -f 2>&1
     rc=$?
     adapt_config

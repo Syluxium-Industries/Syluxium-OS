@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Set up Android apps: downloads the Android system (LineageOS, about
-1 GB) the first time, with a progress window. Run by syluxium-android when
-Android isn't set up yet; the images aren't part of the installed system."""
+"""Set up Android apps the first time, with a progress window: the Android
+system (LineageOS without Google apps) comes with Syluxium and is unpacked
+onto the disk (no download); without it, it's downloaded (about 1 GB). Run by
+syluxium-android when Android isn't set up yet."""
 import os
 import re
 import subprocess
@@ -13,6 +14,8 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 HELPER = ["sudo", "-n", "/usr/local/sbin/syluxium-android-container"]
+# Syluxium brings the Android system along (compressed); setup only unpacks it.
+BUNDLED = os.path.exists("/usr/share/syluxium/android/system.img.xz")
 
 
 class Setup(Gtk.Window):
@@ -27,8 +30,12 @@ class Setup(Gtk.Window):
         title.set_markup("<b>Android apps need the Android system first</b>")
         box.pack_start(title, False, False, 0)
         self.text = Gtk.Label(xalign=0, wrap=True)
-        self.text.set_text("Syluxium downloads it once (about 1 GB, LineageOS without Google apps) "
-                           "and keeps it on this computer. You need an internet connection.")
+        if BUNDLED:
+            self.text.set_text("Syluxium brings it along (LineageOS without Google apps): it is unpacked "
+                               "onto this computer once, which takes about a minute. No download needed.")
+        else:
+            self.text.set_text("Syluxium downloads it once (about 1 GB, LineageOS without Google apps) "
+                               "and keeps it on this computer. You need an internet connection.")
         box.pack_start(self.text, False, False, 0)
         self.bar = Gtk.ProgressBar(show_text=True)
         self.bar.set_text("")
@@ -37,7 +44,7 @@ class Setup(Gtk.Window):
         buttons.set_halign(Gtk.Align.END)
         self.cancel = Gtk.Button(label="Cancel")
         self.cancel.connect("clicked", lambda *_: self.quit(1))
-        self.start = Gtk.Button(label="Download")
+        self.start = Gtk.Button(label="Set up" if BUNDLED else "Download")
         self.start.connect("clicked", self.begin)
         buttons.pack_start(self.cancel, False, False, 0)
         buttons.pack_start(self.start, False, False, 0)
@@ -56,7 +63,7 @@ class Setup(Gtk.Window):
 
     def begin(self, *_):
         self.start.set_sensitive(False)
-        self.text.set_text("Downloading the Android system...")
+        self.text.set_text("Unpacking the Android system..." if BUNDLED else "Downloading the Android system...")
         self.pulse_id = GLib.timeout_add(150, self.pulse)
         threading.Thread(target=self.run, daemon=True).start()
 
@@ -114,7 +121,10 @@ class Setup(Gtk.Window):
             self.result = 0
             GLib.timeout_add(1500, lambda: self.quit(0))
         else:
-            self.text.set_text("The download didn't finish: %s\nCheck the internet connection and try again." % last)
+            if BUNDLED:
+                self.text.set_text("Android could not be set up: %s" % last)
+            else:
+                self.text.set_text("The download didn't finish: %s\nCheck the internet connection and try again." % last)
             self.start.set_label("Try again")
             self.start.set_sensitive(True)
         return False

@@ -1,0 +1,51 @@
+#!/bin/sh
+# Debian runs this after installing a kernel (apt, Synaptic): Syluxium boots
+# the kernel from its EFI partition (Limine reads only that partition), so
+# the new kernel and an initrd for it go there, and the kernel that ran until
+# now stays as the boot menu's "previous kernel" entry.
+#   zz-syluxium-boot VERSION [IMAGE]
+ver=$1
+[ -n "$ver" ] || exit 0
+esp=/boot/efi/boot
+if [ ! -f "$esp/vmlinuz" ]; then
+    echo "Syluxium: no Syluxium EFI partition at /boot/efi; kernel $ver is installed but starts only after it is copied there." >&2
+    exit 0
+fi
+# Only the newest installed kernel becomes the one that starts.
+newest=$(ls /usr/lib/modules | sort -V | tail -1)
+if [ "$ver" != "$newest" ]; then
+    echo "Syluxium: kernel $ver installed; $newest stays the one that starts."
+    exit 0
+fi
+[ -f "/boot/vmlinuz-$ver" ] || { echo "Syluxium: /boot/vmlinuz-$ver is missing" >&2; exit 1; }
+tmp=$(mktemp -d /var/tmp/syluxium-kernel.XXXXXX) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+echo "Syluxium: building the start-up files for kernel $ver"
+depmod "$ver"
+if ! python3 /usr/lib/syluxium/mkinitrd.py / "$ver" "$tmp/initrd.img"; then
+    echo "Syluxium: the initrd for $ver could not be built; the current kernel keeps starting." >&2
+    exit 1
+fi
+cp "/boot/vmlinuz-$ver" "$tmp/vmlinuz"
+# The kernel that ran until now becomes "previous kernel" (unless it's the
+# same version being reinstalled), then the new pair replaces the current one.
+current=$(uname -r)
+if [ "$current" != "$ver" ]; then
+    cp "$esp/vmlinuz" "$esp/vmlinuz.old.new" && mv -f "$esp/vmlinuz.old.new" "$esp/vmlinuz.old"
+    cp "$esp/initrd.img" "$esp/initrd.old.new" && mv -f "$esp/initrd.old.new" "$esp/initrd.old"
+fi
+cp "$tmp/vmlinuz" "$esp/vmlinuz.new" && cp "$tmp/initrd.img" "$esp/initrd.img.new" || {
+    rm -f "$esp/vmlinuz.new" "$esp/initrd.img.new"
+    echo "Syluxium: not enough room on the EFI partition for kernel $ver; the current kernel keeps starting." >&2
+    exit 1
+}
+mv -f "$esp/vmlinuz.new" "$esp/vmlinuz"
+mv -f "$esp/initrd.img.new" "$esp/initrd.img"
+sync
+echo "Syluxium: kernel $ver starts from the next restart (the previous one stays in the boot menu as \"previous kernel\")."
+# NVIDIA's driver is built for one kernel version: until it is built for the
+# new one, the card uses nouveau (syluxium-gpu-select falls back by itself).
+if [ -e /sys/module/nvidia ] && ! ls "/usr/lib/modules/$ver"/updates/*/nvidia-current.ko* > /dev/null 2>&1; then
+    echo "Syluxium: NVIDIA's driver isn't built for kernel $ver yet: after the restart this computer's NVIDIA card uses nouveau." >&2
+fi
+exit 0

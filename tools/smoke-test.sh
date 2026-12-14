@@ -13,6 +13,7 @@
 # Extra QEMU arguments can be passed in $QEMU_EXTRA (e.g. QEMU_EXTRA="-cpu max").
 # USB=1 adds an xHCI controller with a USB keyboard, mouse and the FAT32
 # stick from tools/make-test-disks.sh (as /dev/sdb).
+# DISK_SIZE=16G makes the test copy a larger "stick" than the image.
 # EXTRADISK=<image> adds a plain disk (an install target); ROOTDISK=<image> boots
 # an installed system from its disk (root=LABEL=SYLUXROOT).
 # $TYPE: text typed on the (PS/2) keyboard after the boot wait, then a few
@@ -49,6 +50,8 @@ if [[ -n ${BOOTDISK:-} ]]; then
     DISK=$BOOTDISK
 elif [[ -z ${KEEP_DISK:-} || ! -f $DISK ]]; then
     cp "$IMAGE" "$DISK"
+    # DISK_SIZE=16G: a larger stick than the image (the live system grows into it)
+    [[ -z ${DISK_SIZE:-} ]] || truncate -s "$DISK_SIZE" "$DISK"
     # Tests type at the text console, so boot the "text console" entry
     # unless DESKTOP=1 (boot straight into TDE like a real install).
     if [[ -n ${ROOTDISK:-} ]]; then

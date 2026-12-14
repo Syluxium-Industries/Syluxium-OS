@@ -271,7 +271,10 @@ CONF
     entry "Syluxium (safe mode: no GPU drivers)" "desktop nomodeset"
     entry "Syluxium (text console)" ""
     entry "Syluxium (Recovery)" "recovery"
-    entry "Syluxium (Wayland desktop preview)" "desktop shell quiet splash"
+    # (the kernel that ran before the last kernel update: the update hook
+    # /etc/kernel/postinst.d/zz-syluxium-boot keeps it as vmlinuz.old)
+    printf '\n/%s\n    protocol: linux\n    path: boot():/boot/vmlinuz.old\n    module_path: boot():/boot/initrd.old\n    cmdline: root=UUID=%s rw %s %s\n' \
+        "Syluxium (previous kernel, after a kernel update)" "$UUID" "$HARDEN" "desktop quiet splash loglevel=3"
 } > "$TARGET/boot/efi/boot/limine/limine.conf"
 # BIOS boot: only on a whole disk of our own (it rewrites the boot code).
 [ "$MODE" != erase ] || "$BOOT/limine" bios-install "$DISK" > /dev/null

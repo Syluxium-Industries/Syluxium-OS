@@ -1,8 +1,8 @@
 #!/bin/bash
 # Android apps on Syluxium (Waydroid), each app its own window on the desktop.
 #
-#   syluxium-android                  Android's own home screen (setup the first time); apps come
-#                                     from .apk files (double-click) or a store app inside Android
+#   syluxium-android                  F-Droid, the Android app store (set up the first time;
+#                                     F-Droid comes with Syluxium); .apk files install by double-click
 #   syluxium-android ensure           set up if needed, start Android in the background
 #   syluxium-android launch PACKAGE   open an Android app as a window
 #   syluxium-android install FILE.apk install an app (the .apk dialog uses this)
@@ -232,7 +232,22 @@ list_apps() {
 }
 
 case "${1:-}" in
-""|ensure)
+"")
+    # The Android Apps launcher: F-Droid (the free Android app store, which
+    # comes with Syluxium) as a window; it's installed into Android the
+    # first time. (Android's own home screen doesn't run in multi-window
+    # mode, where every app is its own desktop window.)
+    ensure || exit 1
+    if ! list_apps | cut -f1 | grep -qx org.fdroid.fdroid && [ -f /usr/share/syluxium/android/F-Droid.apk ]; then
+        log "installing F-Droid (it comes with Syluxium)"
+        "$0" install /usr/share/syluxium/android/F-Droid.apk >> "$LOG" 2>&1
+    fi
+    if list_apps | cut -f1 | grep -qx org.fdroid.fdroid; then
+        SYLUXIUM_ANDROID_INNER=1 exec $WAYDROID app launch org.fdroid.fdroid
+    fi
+    notify "Android is ready" "Install apps by double-clicking an .apk file; installed apps are in the Start menu."
+    ;;
+ensure)
     ensure
     ;;
 launch)

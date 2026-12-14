@@ -56,15 +56,11 @@ USER32_CFLAGS := --sysroot=$(LIBC_SYSROOT32) -isystem $(LIBC_SYSROOT32)/usr/incl
 USER32_PROGS  := $(patsubst userspace/ia32/%.c,$(TESTS_DIR)/%,$(wildcard userspace/ia32/*.c))
 # Windows test programs for Wine (x86-64 and i386 PE), built with clang +
 # lld-link against import libraries made from userspace/windows/*.def.
-# The shell's software-rendering fix (userspace/shell/glsync.c): no libc needed.
-SHELL_GLSYNC  := $(BUILD)/libsyluxium-glsync.so
-# The shell's window frames (userspace/shell/syluxium-decor.cpp): a Wayfire
-# plugin, built with clang against Debian's Wayfire/wlroots headers and
-# libraries (a sysroot of their -dev packages in deps/shell-sysroot).
+# Debian's Wayfire/wlroots headers and libraries (a sysroot of their -dev
+# packages in deps/shell-sysroot), for the Wayland host below.
 SHELL_SYSROOT := $(CURDIR)/deps/shell-sysroot
 SHELL_SYSROOT_PKGS := wayfire-dev libwlroots-0.18-dev libcairo2-dev libpango1.0-dev libglm-dev libstdc++-14-dev libgles-dev libc6-dev
 SHELL_PKGCONFIG := PKG_CONFIG_SYSROOT_DIR=$(SHELL_SYSROOT) PKG_CONFIG_LIBDIR=$(SHELL_SYSROOT)/usr/lib/x86_64-linux-gnu/pkgconfig:$(SHELL_SYSROOT)/usr/share/pkgconfig pkg-config
-SHELL_DECOR   := $(BUILD)/libsyluxium-decor.so
 # Wayland programs in the Xfce (X11) session (userspace/whost): a wlroots
 # compositor on its X11 backend, against the same Debian sysroot.
 WHOST         := $(BUILD)/syluxium-wayland-host
@@ -80,7 +76,7 @@ TRINITY_PKGS := dbus tdebase-trinity-bin twin-trinity kicker-trinity kdesktop-tr
                 tde-style-qtcurve-trinity twin-style-dekorator-trinity ksplash-trinity ksysguard-trinity \
                 kmag-trinity kvkbd-trinity ksystemlog-trinity kate-trinity tdeprint-trinity
 DEBIAN_PKGS  := bash busybox hello ncurses-base pciutils pci.ids netbase alsa-utils xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-input-evdev xinit x11-xserver-utils x11-xkb-utils xterm twm xfonts-base sudo libpam-runtime libpam-modules login fdisk e2fsprogs dosfstools xdotool firefox-esr \
-                wine wine64 iw wpasupplicant wireless-regdb hostapd fonts-wine xcape gparted python3 python3-gi python3-gi-cairo fonts-inter wayfire wayfire-plugin-winshadows xwayland seatd gir1.2-gtklayershell-0.1 swaybg gir1.2-gtk-3.0 librsvg2-common cups cups-bsd dpkg apt debconf libc-bin coreutils trinity-keyring ca-certificates \
+                wine wine64 iw wpasupplicant wireless-regdb hostapd fonts-wine xcape gparted python3 python3-gi python3-gi-cairo fonts-inter xwayland libwlroots-0.18 gir1.2-gtk-3.0 librsvg2-common cups cups-bsd dpkg apt debconf libc-bin coreutils trinity-keyring ca-certificates \
                 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-utils
 # Vulkan (Mesa's RADV, NVK, ANV, venus for VMs, lavapipe; ~80 MB), video
 # decode (VA-API: radeonsi, nouveau, virgl) and the GPU checks syluxium-diag
@@ -139,12 +135,12 @@ DEBIAN_PKGS  += fuse3 libfuse2t64
 # Unprivileged sandboxes on user namespaces (bwrap: Flatpak, GNOME's thumbnailers, ...).
 DEBIAN_PKGS  += bubblewrap
 # Vulkan drivers (Mesa: lavapipe as the software fallback, RADV/ANV/NVK) and
-# vulkaninfo, for Vulkan programs such as dGPUFG.
+# vulkaninfo, for Vulkan programs such as LiquidFrames.
 # (mesa-vulkan-drivers and vulkan-tools are in the GPU packages above.)
-# Pre-installed AppImages (not in the repository; skipped with a warning when
-# missing). dGPUFG: frame generation and upscaling. DGPUFG_APPIMAGE=<path> to
-# use another build.
-DGPUFG_APPIMAGE ?= $(lastword $(sort $(wildcard $(HOME)/CLionProjects/dGPUFG-Linux/build/dGPUFG-*-x86_64.AppImage)))
+# Pre-installed AppImage: LiquidFrames (frame generation), the official
+# release from GitHub checked against its SHA256SUMS (tools/fetch-liquidframes.sh;
+# skipped with a warning when it can't be fetched). Start menu entry only.
+LIQUIDFRAMES_VERSION ?= 0.2.0
 # Input method: fcitx5 (X11 programs through its GTK module and XIM, Wayland
 # programs through syluxium-wayland-host) with Pinyin (Chinese), Anthy
 # (Japanese) and Hangul (Korean) (~100 MB, most of it the dictionaries).
@@ -484,17 +480,10 @@ $(TESTS_DIR)/%: userspace/%.c | $(LIBC_SYSROOT)/.done
 	@$(USER_CC) $(USER_CFLAGS) $< -o $@ -lm
 
 $(SHELL_SYSROOT)/.done:
-	@echo "  FETCH Debian Wayfire/wlroots development files for the shell's plugin"
+	@echo "  FETCH Debian wlroots development files for the Wayland host"
 	@python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(SHELL_SYSROOT) --cache deps/debian \
 	    --exclude systemd,udev,systemd-sysv,libpam-systemd,dbus-user-session,man-db $(SHELL_SYSROOT_PKGS) >/dev/null
 	@touch $@
-
-$(SHELL_DECOR): userspace/shell/syluxium-decor.cpp | $(SHELL_SYSROOT)/.done
-	@echo "  SO    $<"
-	@clang++ --target=x86_64-linux-gnu --sysroot=$(SHELL_SYSROOT) --gcc-install-dir=$(SHELL_SYSROOT)/usr/lib/gcc/x86_64-linux-gnu/14 \
-	    -std=c++17 -O2 -fPIC -shared -DWLR_USE_UNSTABLE -DWAYFIRE_PLUGIN -Wall -Wno-deprecated-declarations \
-	    $$($(SHELL_PKGCONFIG) --cflags wayfire wlroots-0.18 cairo pango pangocairo glesv2) \
-	    $< -o $@ -fuse-ld=lld -Wl,--as-needed $$($(SHELL_PKGCONFIG) --libs cairo pango pangocairo glesv2)
 
 $(WHOST_GEN)/xdg-shell-protocol.h: | $(SHELL_SYSROOT)/.done
 	@mkdir -p $(WHOST_GEN)
@@ -507,10 +496,6 @@ $(WHOST): userspace/whost/syluxium-wayland-host.c $(WHOST_GEN)/xdg-shell-protoco
 	    -std=gnu11 -O2 -Wall -Wno-unused-parameter -DWLR_USE_UNSTABLE -I$(WHOST_GEN) \
 	    $$($(SHELL_PKGCONFIG) --cflags wlroots-0.18 xcb xcb-render xcb-xfixes xcb-xinput xcb-randr xkbcommon pixman-1 libdrm) \
 	    $< -o $@ -fuse-ld=lld -Wl,--as-needed $$($(SHELL_PKGCONFIG) --libs wlroots-0.18 wayland-server xcb xcb-render xcb-xfixes xcb-xinput xcb-randr xkbcommon pixman-1 libdrm) -ldl -lm
-
-$(SHELL_GLSYNC): userspace/shell/glsync.c
-	@echo "  SO    $<"
-	@$(USER_CC) -shared -fPIC -nostdlib -O2 -Wall $< -o $@
 
 $(TESTS_DIR)/%: userspace/ia32/%.c | $(LIBC_SYSROOT32)/.done
 	@mkdir -p $(dir $@)
@@ -625,7 +610,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh $(wildcard $(DGPUFG_APPIMAGE)) $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(SHELL_GLSYNC) $(SHELL_DECOR) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -637,9 +622,7 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@ln -sf busybox $(ROOTFS)/usr/bin/sh
 	@mkdir -p $(ROOTFS)/opt/syluxium/tests
 	@cp $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(ROOTFS)/opt/syluxium/tests/
-	@mkdir -p $(ROOTFS)/usr/lib/syluxium && cp $(SHELL_GLSYNC) $(ROOTFS)/usr/lib/syluxium/
-	@cp $(SHELL_DECOR) $(ROOTFS)/usr/lib/x86_64-linux-gnu/wayfire/
-	@cp $(WHOST) $(ROOTFS)/usr/lib/syluxium/
+	@mkdir -p $(ROOTFS)/usr/lib/syluxium && cp $(WHOST) $(ROOTFS)/usr/lib/syluxium/
 	@# 32-bit Debian userland (multiarch, as on Debian): libraries in
 	@# /usr/lib/i386-linux-gnu, ld-linux.so.2, programs installed as <name>-i386
 	@mkdir -p $(ROOTFS)/usr/lib/i386-linux-gnu
@@ -654,7 +637,7 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@# Wayland-only programs' menu entries through syluxium-wayland-run.
 	@python3 rootfs/usr/local/sbin/syluxium-wayland-apps --root $(ROOTFS) | sed 's/^/  WAYL  /'
 	@# Pre-installed AppImages (before the triggers: menu and icon caches include them).
-	@tools/install-appimage.sh $(ROOTFS) dgpufg "$(DGPUFG_APPIMAGE)"
+	@tools/install-appimage.sh $(ROOTFS) liquidframes "$$(tools/fetch-liquidframes.sh $(LIQUIDFRAMES_VERSION) deps/liquidframes 2>/dev/null)"
 	@# What Debian's install scripts and triggers would build (MIME types, image loaders, schemas, icons).
 	@tools/run-triggers.sh $(ROOTFS)
 	@# /var/run and /var/lock point into /run, as on Debian (programs look for
@@ -694,6 +677,16 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	 python3 tools/mkinitrd.py $(ROOTFS) $$kver $(INITRD)
 	@ln -sf ../bin/busybox $(ROOTFS)/usr/sbin/init
 	@ln -sf usr/sbin/init $(ROOTFS)/init
+	@cp tools/mkinitrd.py $(ROOTFS)/usr/lib/syluxium/mkinitrd.py   # (the kernel update hook builds new initrds with it)
+	@# Android's system images, compressed: Android works on first use without
+	@# a download (syluxium-android-container unpacks them; without them it
+	@# downloads as before).
+	@rm -rf $(ROOTFS)/usr/share/syluxium/android
+	@if tools/android-images.sh deps/android/cache deps/android/out > /dev/null; then \
+	   mkdir -p $(ROOTFS)/usr/share/syluxium/android && \
+	   cp deps/android/out/system.img.xz deps/android/out/vendor.img.xz deps/android/out/F-Droid.apk deps/android/out/VERSION deps/android/out/SIZES \
+	      $(ROOTFS)/usr/share/syluxium/android/; \
+	 else echo "  warning: no Android images (network?): Android downloads them on first use"; fi
 	@cp $(VMLINUZ) $(INITRD) $(LIMINE_DIR)/BOOTX64.EFI $(LIMINE_DIR)/limine-bios.sys $(ROOTFS)/usr/lib/syluxium/boot/
 	@cp limine-splash.png $(ROOTFS)/usr/lib/syluxium/boot/splash.png
 	@cp $(PICKER) $(ROOTFS)/usr/lib/syluxium/boot/picker.efi
@@ -706,7 +699,8 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@echo "  CPIO  $@"
 	@# gzip: 670 MB -> ~250 MB to load from the boot medium; the kernel
 	@# decompresses and unpacks it in one stream.
-	@cd $(ROOTFS) && find . | LC_ALL=C sort | cpio -o -H newc --quiet --owner=0:0 | gzip -n -6 > ../initramfs.cpio
+	@# (without the bundled Android images: in memory there's no room to unpack them)
+	@cd $(ROOTFS) && find . | grep -v '^\./usr/share/syluxium/android/' | LC_ALL=C sort | cpio -o -H newc --quiet --owner=0:0 | gzip -n -6 > ../initramfs.cpio
 
 # ---------------------------------------------------------------------------
 # Bootable MBR disk image, BIOS + UEFI boot, built without root (sfdisk,
@@ -726,11 +720,12 @@ $(IMAGE): $(VMLINUZ) $(INITRD) $(INITRAMFS) $(PICKER) limine.conf limine-splash.
 	@# (the picker names the entry): keep every title under 60 characters.
 	@awk '/^\// && length($$0) > 60 {print "limine.conf: entry title over 60 characters (Limine would boot the default instead): " $$0; bad=1} END {exit bad}' limine.conf
 	@echo "  IMG   $@"
-	@# Sized to fit: kernel + initramfs + 32 MiB headroom, at least 128 MiB.
+	@# Sized to fit: kernel + initramfs + 128 MiB headroom (a kernel update puts a
+	@# new kernel and initrd there and keeps the previous pair), at least 128 MiB.
 	@# Built as $@.tmp and renamed only on success, so a failed build never
 	@# leaves a broken image that make would consider up to date.
 	@set -e; tmp=$@.tmp; rm -f $$tmp; \
-	 mb=$$(( ($$(stat -c %s $(VMLINUZ)) + $$(stat -c %s $(INITRD)) + $$(stat -c %s $(INITRAMFS))) / 1048576 + 32 )); \
+	 mb=$$(( ($$(stat -c %s $(VMLINUZ)) + $$(stat -c %s $(INITRD)) + $$(stat -c %s $(INITRAMFS))) / 1048576 + 128 )); \
 	 [ $$mb -lt 128 ] && mb=128; \
 	 dd if=/dev/zero of=$$tmp bs=1M count=$$mb status=none; \
 	 dd if=/dev/zero bs=1M count=40 status=none >> $$tmp; \

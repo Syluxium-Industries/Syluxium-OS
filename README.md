@@ -18,23 +18,28 @@ Highlights:
 - **A complete desktop** in Syluxium's own *Dusk* look, built on Xfce: a see-through glass taskbar, a
   start menu with search, rounded windows with real transparency and shadows, adjustable live from
   Personalize, plus a polished login screen, a graphical boot picker and splash.
-- **Native Wayland too**: Wayland programs open as ordinary windows in the Xfce desktop (Dusk frames,
-  taskbar, clipboard), and a Syluxium shell on the Wayfire compositor (glass panel, blur, Xwayland for
-  X11 programs) is in preview alongside it.
+- **Wayland programs too**: Wayland programs open as ordinary windows in the Xfce desktop (Dusk frames,
+  taskbar, clipboard).
 - **Hardware support of the Linux kernel**: GPU drivers for AMD, Intel and NVIDIA (NVIDIA's own driver for
   GeForce GTX 750 / 900 series up to RTX 40, picked automatically; nouveau for other cards) with OpenGL
   and Vulkan, Wi-Fi and Bluetooth, laptop audio, touchpads, USB plug and play, with Debian's firmware
   packages included.
-- **Android apps**: an Android system (LineageOS through Waydroid) runs in a container; apps get their
-  own desktop windows, Start-menu entries and icons; install an `.apk` by double-click or from a store
-  app inside Android.
+- **Android apps**: an Android system (LineageOS through Waydroid) runs in a container and comes with
+  Syluxium, so it works on first use without a download (it unpacks onto the disk, about 2.4 GB). Apps
+  get their own desktop windows, Start-menu entries and icons; Android Apps opens F-Droid (the free
+  Android app store, included), and an `.apk` installs by double-click.
 - **Security tools**: Kali Linux's tools (nmap, Metasploit, Burp Suite, Wireshark, aircrack-ng, ...)
   install from Synaptic; Kali's repository only adds what Debian doesn't have and never replaces a
   Debian package.
 - **Ready to use**: a step-by-step installer (alongside Windows too, BIOS and UEFI), Synaptic Package
-  Manager (every Debian package, updates, software sources), Task Manager, Device Manager, Disk Management, recovery mode, and dGPUFG
-  (dual-GPU frame generation) preinstalled.
-- **Runs from a USB stick**: straight from the stick, collecting boot logs from every machine it's tried on.
+  Manager (every Debian package, updates, software sources), Task Manager, Device Manager, Disk Management, recovery mode, and
+  [LiquidFrames](https://liquidframes.syluxium.com) (frame generation for games) preinstalled.
+- **Hardened**: a firewall that refuses unrequested incoming connections, hardened kernel settings and
+  boot options, rarely used kernel modules blocked, the printing services confined by AppArmor, and an
+  audit log of administrator commands. Kernel security updates install through Synaptic and start at
+  the next boot (the previous kernel stays in the boot menu).
+- **Runs from a USB stick**: straight from the stick, collecting boot logs from every machine it's tried on;
+  on first boot the system grows to fill the stick.
 
 ## Screenshots
 
@@ -84,7 +89,6 @@ Boot menu (the picker on UEFI machines; **Esc** lists every entry as text):
 - **Safe mode: no GPU drivers** (`nomodeset`): for display problems (boot option `nonvidia`: nouveau
   instead of NVIDIA's driver)
 - **Text console**, **Recovery** (repair disks and packages, reset settings or passwords)
-- **Wayland desktop preview**: the Syluxium shell on Wayfire
 - **In memory**: the whole system loaded into RAM (for sticks whose ext4 partition is damaged)
 
 ## Layout
@@ -108,10 +112,9 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 
 - ✅ Boots on the Linux kernel: live USB stick, installed disks (BIOS and UEFI), in memory, safe mode
 - ✅ Dusk desktop on Xfce, login screen, boot picker, loading and shutdown screens
-- 🟡 Wayland shell (Wayfire): preview
 - ✅ Installer: step-by-step, alongside Windows, real progress and "Show details"
 - ✅ Network (DHCP, Network Connections, Wi-Fi), sound, USB and input hot-plug
-- ✅ Android apps (Waydroid): desktop windows, .apk install
+- ✅ Android apps (Waydroid): included (no download), desktop windows, F-Droid, .apk install
 - ✅ Windows programs (Wine), Synaptic Package Manager, Kali's security tools, Recovery
 - ✅ GPU drivers: AMD (amdgpu, video decoding), Intel, NVIDIA's own driver (550) or nouveau, chosen per card
 - 🟡 Real-hardware testing: NVIDIA and AMD desktops in progress

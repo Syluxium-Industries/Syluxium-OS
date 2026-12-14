@@ -124,9 +124,4 @@ if plymouth --ping 2>/dev/null; then
     printf '\033[?25l' > /dev/tty1 2>/dev/null   # (no blinking cursor on it)
     /usr/lib/syluxium/fb-splash 2>/dev/null
 fi
-# Boot option "shell": the new Syluxium shell (Wayland, preview) instead of
-# the login screen and the X11 desktop.
-if grep -qw shell /proc/cmdline; then
-    exec syluxium-shell   # its autostart ends the splash once Wayfire has the screen
-fi
 exec tdm -nodaemon ${TDM_DEBUG:+-debug $TDM_DEBUG} -error /var/log/tdm.log > /var/log/tdm.out 2>&1

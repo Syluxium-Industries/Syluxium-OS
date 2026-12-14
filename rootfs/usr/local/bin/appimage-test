@@ -1,7 +1,7 @@
 #!/bin/sh
 # Test aid: AppImages in the desktop. The test AppImages come on a USB stick
 # labelled APPTEST (ext4, mounted at /media/APPTEST by the automounter); the
-# pre-installed dGPUFG needs none. Results: "APPTEST ..." lines on the
+# pre-installed LiquidFrames needs none. Results: "APPTEST ..." lines on the
 # console and in /tmp/apptest.log.
 #
 #   appimage-test [PHASES]   as root on the text console: starts the Xfce
@@ -10,8 +10,8 @@
 #                            Wayland shell runs it with the boot options
 #                            "shellscene=run:appimage-test apptest=<p1>,<p2>"
 #
-# Phases (default: dgpufg qt gtk electron noexec open):
-#   dgpufg    the pre-installed dGPUFG (menu launcher), plus its CLI's GPU list
+# Phases (default: liquidframes qt gtk electron noexec open):
+#   liquidframes  the pre-installed LiquidFrames (menu launcher), plus its CLI's GPU list
 #   qt        KeePassXC (Qt)           gtk  Xournal++ (GTK 3)
 #   electron  Obsidian (Electron, old runtime: libfuse2 + fusermount)
 #   noexec    a download without the execute bit through syluxium-appimage:
@@ -67,7 +67,7 @@ fi
 # ---- inside the session, as the user ----
 phases="$*"
 [ -n "$phases" ] || phases=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^apptest=//p' | tr ',' ' ')
-[ -n "$phases" ] || phases="dgpufg qt gtk electron noexec open"
+[ -n "$phases" ] || phases="liquidframes qt gtk electron noexec open"
 say "session: $XDG_SESSION_DESKTOP ${WAYLAND_DISPLAY:+wayland=$WAYLAND_DISPLAY} ${DISPLAY:+x11=$DISPLAY}; phases: $phases"
 D=$HOME/Downloads
 export SYLUXIUM_APPIMAGE_NOASK=1 # no "add to the Start menu?" question (the integrate phase asks for it)
@@ -131,20 +131,19 @@ run_app() { # run_app <label> <file> <window regex> [args]
 for p in $phases; do
 keep=; [ -n "$want_keep" ] && [ "$p" = "$lastapp" ] && keep=1
 case $p in
-dgpufg)
-    say "dgpufg: $(cat /opt/apps/dgpufg/GLIBC-MISMATCH 2>/dev/null || echo 'glibc ok')"
-    SYLUXIUM_APPIMAGE_NOGUI=1 /usr/local/bin/dgpufg cli gpus > /tmp/apptest-dgpufg-cli.out 2>&1
-    say "dgpufg: cli gpus exit $?: $(tail -n 3 /tmp/apptest-dgpufg-cli.out | tr '\n' ' ' | cut -c1-300)"
-    # From the menu entry, as a user would start it: the window, or the error dialog.
+liquidframes)
+    say "liquidframes: $(cat /opt/apps/liquidframes/GLIBC-MISMATCH 2>/dev/null || echo 'glibc ok')"
+    SYLUXIUM_APPIMAGE_NOGUI=1 /usr/local/bin/liquidframes cli gpus > /tmp/apptest-lf-cli.out 2>&1
+    say "liquidframes: cli gpus exit $?: $(tail -n 3 /tmp/apptest-lf-cli.out | tr '\n' ' ' | cut -c1-300)"
     t0=$(date +%s)
-    exo-open /usr/share/applications/dgpufg.desktop > /tmp/apptest-dgpufg.out 2>&1 &
-    if w=$(window "dGPUFG" 60); then
-        say "dgpufg: window '$(xdotool getwindowname "$w")' after $(( $(date +%s) - t0 )) s"
+    exo-open /usr/share/applications/liquidframes.desktop > /tmp/apptest-lf.out 2>&1 &
+    if w=$(window "LiquidFrames" 60); then
+        say "liquidframes: window '$(xdotool getwindowname "$w")' after $(( $(date +%s) - t0 )) s"
     else
-        say "dgpufg: no window"
+        say "liquidframes: no window"
     fi
-    say "dgpufg: launches: $(tail -n 2 "$HOME/.cache/syluxium/appimage.log" | tr '\n' ' ' | cut -c1-400)"
-    if [ -z "$keep" ]; then sleep 6; pkill -f dgpufg; xdotool search --name "dGPUFG" windowkill 2>/dev/null; fi
+    say "liquidframes: launches: $(tail -n 2 "$HOME/.cache/syluxium/appimage.log" | tr '\n' ' ' | cut -c1-400)"
+    if [ -z "$keep" ]; then sleep 6; pkill -x liquidframes; xdotool search --name "LiquidFrames" windowkill 2>/dev/null; fi
     ;;
 qt)       fetch "KeePassXC-*.AppImage" KeePassXC.AppImage && chmod +x "$D/KeePassXC.AppImage" &&
           run_app qt "$D/KeePassXC.AppImage" "KeePassXC$" ;;
