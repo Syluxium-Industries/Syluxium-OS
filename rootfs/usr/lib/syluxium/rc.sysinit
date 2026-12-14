@@ -157,7 +157,9 @@ fi
 step "network" "Starting the network"
 # ---- network: every adapter's settings (DHCP unless set otherwise) ----
 [ -e /etc/resolv.conf ] || ln -sf /run/resolv.conf /etc/resolv.conf
-: > /run/resolv.conf
+# (udev's hot-plug rule may have run DHCP already: keep the DNS servers it
+# found; emptying the file here left the machine without DNS until a renewal)
+[ -e /run/resolv.conf ] || cat /run/syluxium-dns/* > /run/resolv.conf 2>/dev/null || : > /run/resolv.conf
 syluxium-netconfig apply > /var/log/syluxium-netconfig.log 2>&1 &
 
 # ---- clock zone, random seed, user runtime dirs ----
