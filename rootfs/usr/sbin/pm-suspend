@@ -1,0 +1,60 @@
+#!/bin/sh
+# pm-suspend: put the computer to sleep (suspend to RAM). Xfce's session and
+# power manager helpers run this command (pm-utils' name for it; Debian no
+# longer ships pm-utils and Syluxium has no logind), and so does the lid
+# switch at the login screen (/etc/acpi/LID). Before sleeping, every desktop
+# whose user has a password is locked; after waking, network addresses are
+# renewed and the clock is checked against the network.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+[ "$(id -u)" = 0 ] || { echo "pm-suspend: must be run as root" >&2; exit 1; }
+LOG=/var/log/syluxium-power.log
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+# One at a time: the lid, the power manager and the menu may all ask at
+# once. And a request just after waking up is the same lid closing again
+# (or a second helper catching up): ignored.
+exec 9> /run/syluxium-suspend.lock
+flock -n 9 || exit 0
+if [ -f /run/syluxium-resumed ]; then
+    [ $(($(date +%s) - $(stat -c %Y /run/syluxium-resumed))) -lt 10 ] && exit 0
+fi
+
+# Deep sleep (S3) where the firmware has it, else the kernel's default
+# (s2idle, which every machine and VM supports).
+grep -qw mem /sys/power/state 2>/dev/null || { say "suspend: not supported here"; exit 1; }
+
+# Lock each running desktop first (xflock4: the screen locker), as that user,
+# with its display and session bus; accounts without a password (the live
+# system's) aren't locked, they could never unlock.
+for pid in $(pidof xfce4-session 2>/dev/null); do
+    uid=$(awk '/^Uid:/ {print $2}' "/proc/$pid/status" 2>/dev/null)
+    user=$(awk -F: -v u="$uid" '$3 == u {print $1; exit}' /etc/passwd)
+    [ -n "$user" ] || continue
+    hash=$(awk -F: -v u="$user" '$1 == u {print $2; exit}' /etc/shadow 2>/dev/null)
+    [ -n "$hash" ] || continue
+    env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|HOME|XDG_RUNTIME_DIR)=')
+    gid=$(awk '/^Gid:/ {print $2}' "/proc/$pid/status")
+    env -i PATH=/usr/local/bin:/usr/bin:/bin USER="$user" LOGNAME="$user" $env \
+        setpriv --reuid="$uid" --regid="$gid" --init-groups xflock4 > /dev/null 2>&1 9>&- &
+    say "suspend: locking the desktop of $user"
+done
+# (the locker draws before the screen goes dark, so the desktop never shows
+# for a moment at wake-up)
+[ -n "$(pidof xfce4-session 2>/dev/null)" ] && sleep 1
+
+say "suspend: going to sleep ($(cat /sys/power/mem_sleep 2>/dev/null))"
+sync
+echo mem > /sys/power/state 2>> "$LOG" || { echo freeze > /sys/power/state 2>> "$LOG" || say "suspend: failed"; }
+touch /run/syluxium-resumed
+say "suspend: awake"
+
+# The network may have changed while asleep (another Wi-Fi, a cable pulled
+# out): every DHCP client asks again (SIGUSR1: renew now).
+for p in /run/udhcpc.*.pid; do
+    [ -s "$p" ] && kill -USR1 "$(cat "$p")" 2>/dev/null
+done
+# The clock: a few quick measurements, and stepped if it drifted while asleep.
+if pidof chronyd > /dev/null 2>&1; then
+    ( (chronyc burst 4/4; sleep 15; chronyc makestep) > /dev/null 2>&1 & )
+fi
+exit 0

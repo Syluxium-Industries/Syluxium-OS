@@ -143,10 +143,14 @@ mkdir -p "$TARGET"/{proc,sys,dev,run,mnt,media,tmp,boot/efi}
 chmod 1777 "$TARGET/tmp"
 rm -f "$TARGET/boot/logs"; rmdir "$TARGET/boot/logs-stick" 2>/dev/null || true  # the live stick's log folder
 rm -rf "$TARGET/home/"* "$TARGET/root/.ICEauthority" "$TARGET/root/.trinity/socket-"* 2>/dev/null || true
-# What identifies the live system goes: every computer installed from this
-# stick would share it (the new system makes its own at first start).
-rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id" \
+# The new system's own identity and history, not the live session's: a new
+# machine ID (made at its first start; programs and the network tell
+# computers apart by it), no shared TLS key, empty logs, no live-stick state.
+rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id" "$TARGET/var/lib/syluxium/live-grown" \
     "$TARGET/etc/ssl/private/ssl-cert-snakeoil.key" "$TARGET/etc/ssl/certs/ssl-cert-snakeoil.pem"
+rm -rf "$TARGET/var/lib/syluxium/periodic" "$TARGET/root/.bash_history"
+find "$TARGET/var/log" -type f \( -name '*.[0-9]' -o -name '*.old' -o -name '*.gz' \) -delete 2>/dev/null || true
+find "$TARGET/var/log" -type f -exec truncate -s 0 {} + 2>/dev/null || true
 
 step 5 "Creating your account"
 userdel -P "$TARGET" syluxium 2>/dev/null || true

@@ -1,0 +1,79 @@
+#!/bin/sh
+# Housekeeping that cron, anacron, logrotate and systemd timers do on other
+# Debian systems (Syluxium has none of them):
+#   periodic boot   at start-up, before the services open their logs: every
+#                   log over 1 MiB in /var/log is moved aside to NAME.1
+#                   (replacing the previous one), so logs can't grow forever
+#   periodic run    in the background for as long as the computer is on:
+#                   Debian's daily jobs (/etc/cron.daily) once a day, SSD and
+#                   USB-stick TRIM once a week, and logs over 16 MiB copied
+#                   aside and emptied every hour (for machines that stay on
+#                   for weeks). A day missed while the computer was off is
+#                   caught up five minutes after the next start, as anacron does.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+STAMPS=/var/lib/syluxium/periodic
+LOG=/var/log/syluxium-periodic.log
+
+# Regular files under /var/log larger than $1 KiB: not the rotated copies,
+# and not the login records (login programs append to wtmp, btmp and
+# lastlog but never create them, so a moved one would stop recording).
+big_logs() {
+    find /var/log -xdev -type f -size +"$1"k ! -name '*.[0-9]' ! -name '*.gz' ! -name '*.old' \
+        ! -name wtmp ! -name btmp ! -name lastlog ! -name faillog 2>/dev/null
+}
+
+# A stamp file older than $2 seconds (or missing): the job is due.
+due() {
+    [ -f "$STAMPS/$1" ] || return 0
+    last=$(stat -c %Y "$STAMPS/$1" 2>/dev/null || echo 0)
+    now=$(date +%s)
+    # (a clock that went backwards, e.g. before network time: run it again)
+    [ $((now - last)) -ge "$2" ] || [ "$now" -lt "$last" ]
+}
+
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+daily() {
+    say "daily jobs"
+    # Debian's own daily jobs (dpkg's database backup, apt's cache upkeep;
+    # apt's job first waits a random time of up to 30 minutes, as on Debian).
+    [ -d /etc/cron.daily ] && run-parts --report /etc/cron.daily >> "$LOG" 2>&1
+    mkdir -p "$STAMPS" && touch "$STAMPS/daily"
+}
+
+weekly() {
+    say "weekly jobs"
+    # TRIM: tells SSDs and sticks which blocks are free (keeps them fast);
+    # file systems on disks without TRIM are skipped by fstrim itself.
+    /usr/sbin/fstrim -a -v >> "$LOG" 2>&1
+    mkdir -p "$STAMPS" && touch "$STAMPS/weekly"
+}
+
+case "$1" in
+boot)
+    for f in $(big_logs 1024); do
+        mv -f "$f" "$f.1"
+    done
+    ;;
+run)
+    sleep 300
+    while :; do
+        due daily 86400 && daily
+        due weekly 604800 && weekly
+        # Logs that grew past 16 MiB since start-up: copied aside and emptied
+        # in place (the program writing it keeps its open file).
+        for f in $(big_logs 16384); do
+            cp -f "$f" "$f.1" && : > "$f" && say "trimmed $f"
+        done
+        # Our own log: the last 200 lines.
+        if [ "$(wc -l < "$LOG" 2>/dev/null || echo 0)" -gt 400 ]; then
+            tail -n 200 "$LOG" > "$LOG.new" && mv -f "$LOG.new" "$LOG"
+        fi
+        sleep 3600
+    done
+    ;;
+*)
+    echo "usage: $0 boot|run" >&2
+    exit 2
+    ;;
+esac

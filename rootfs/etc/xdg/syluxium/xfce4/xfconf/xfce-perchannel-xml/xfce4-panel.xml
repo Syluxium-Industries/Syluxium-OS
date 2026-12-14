@@ -48,7 +48,7 @@
       <property name="position-categories-alternate" type="bool" value="false"/>
       <property name="view-mode" type="int" value="1"/>
       <property name="show-command-settings" type="bool" value="true"/>
-      <property name="show-command-lockscreen" type="bool" value="false"/>
+      <property name="show-command-lockscreen" type="bool" value="true"/>
       <property name="show-command-switchuser" type="bool" value="false"/>
       <property name="show-command-logout" type="bool" value="true"/>
       <property name="show-command-menueditor" type="bool" value="false"/>

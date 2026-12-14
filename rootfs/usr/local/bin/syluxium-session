@@ -18,10 +18,13 @@ export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11
 # autostart (syluxium-input-method); X11 programs reach it through these.
 export XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx SDL_IM_MODULE=fcitx
 /usr/local/sbin/syluxium-diag mark "session: Syluxium (Xfce) starting for $USER"
+# (The jobs below are started in a subshell that ends at once, so they
+# belong to init, which reaps them when they finish: startxfce4, which
+# replaces this script, never would, and they stayed behind as zombies.)
 # Boot option "gpu": does a program get the GPU? (gpu-clients.txt)
-(sleep 25; /usr/local/sbin/syluxium-diag gpu-clients) &
+( (sleep 25; /usr/local/sbin/syluxium-diag gpu-clients) & )
 # Test rounds (logs stick): does the pre-installed AppImage start? (appimage.txt)
-(sleep 45; /usr/local/sbin/syluxium-diag appimage) &
+( (sleep 45; /usr/local/sbin/syluxium-diag appimage) & )
 # First login: wallpaper per monitor, desktop launchers.
-/usr/local/bin/syluxium-xfce-setup >/dev/null 2>&1 &
+( /usr/local/bin/syluxium-xfce-setup >/dev/null 2>&1 & )
 exec startxfce4

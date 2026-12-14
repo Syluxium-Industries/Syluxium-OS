@@ -116,6 +116,11 @@ DEBIAN_PKGS  += libglib2.0-bin exfatprogs
 # and libadwaita, ~42 MB); xdg-utils: xdg-open / xdg-mime.
 # udisks2 (pulled in by GVfs) is left out: syluxium-automount mounts USB sticks.
 DEBIAN_PKGS  += xfce4-terminal galculator drawing gucharmap xfce4-screenshooter mousepad yad xdg-utils
+# Daily use: network time (chrony: the clock set from the Internet and kept
+# right, ~1 MB), the screen locker (xfce4-screensaver: Lock Screen, Super+L,
+# locked before sleep) and an image viewer (Ristretto, for double-clicked
+# pictures).
+DEBIAN_PKGS  += chrony xfce4-screensaver ristretto
 # Task Manager's window list in the Wayland shell (Xfce's window library from Python).
 DEBIAN_PKGS  += gir1.2-libxfce4windowing-0.0
 # Wayland programs in the Xfce desktop (syluxium-wayland-host): foot (a

@@ -14,14 +14,9 @@ sleep 1
 /usr/local/sbin/syluxium-diag mark "session: desktop ready (xfdesktop running)"
 
 # Wallpaper: every monitor xfdesktop knows, plus the outputs X reports
-# (xfdesktop 4.20 names them monitor<output>), workspace 0. In the Wayland
-# shell the compositor's outputs (xrandr would start Xwayland just to ask).
+# (xfdesktop 4.20 names them monitor<output>), workspace 0.
 outputs() {
-    if [ "$XDG_SESSION_TYPE" = wayland ]; then
-        /usr/local/lib/syluxium/shell-outputs 2>/dev/null
-    else
-        xrandr --listmonitors 2>/dev/null | awk 'NR > 1 {print $NF}'
-    fi
+    xrandr --listmonitors 2>/dev/null | awk 'NR > 1 {print $NF}'
 }
 props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/workspace0/last-image$')
 for out in $(outputs); do
@@ -54,6 +49,9 @@ fi
 if grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline || ! grep -q "root=" /proc/cmdline; then
     [ -f /usr/share/applications/syluxium-installer.desktop ] && [ ! -f "$DESK/syluxium-installer.desktop" ] &&
         cp /usr/share/applications/syluxium-installer.desktop "$DESK/" && chmod +x "$DESK/syluxium-installer.desktop"
+    # The live account has no password: the screen saver blanks the screen
+    # but doesn't lock it (there'd be nothing to unlock it with).
+    xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false 2>/dev/null
 else
     rm -f "$DESK/syluxium-installer.desktop"
 fi

@@ -13,9 +13,9 @@ mark() { syluxium-diag mark "$what: $*" 2>/dev/null; }
 mark "asked by $(cat /proc/$PPID/comm 2>/dev/null) (pid $PPID)"
 mark "asking programs to quit (TERM)"
 kill -TERM -1 2>/dev/null
-# The desktop gone (X or Wayfire holds the display), the shutdown screen comes up.
+# The desktop gone (the X server holds the display), the shutdown screen comes up.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    pidof Xorg X wayfire > /dev/null 2>&1 || break
+    pidof Xorg X > /dev/null 2>&1 || break
     sleep 0.2
 done
 /usr/lib/syluxium/shutdown-screen start "$what"

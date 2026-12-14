@@ -1,0 +1,13 @@
+// Laptops: Xfce's power manager changes the screen brightness (the
+// brightness keys and its slider) and puts the computer to sleep (lid,
+// idle, low battery) through two small helpers that polkit must allow.
+// Without logind polkit can't tell that the desktop user is the one at the
+// computer, so, as with shutting down (50-syluxium-power.rules), the
+// computer's own users (the "users" group) may use them without a password.
+polkit.addRule(function (action, subject) {
+    if ((action.id == "org.xfce.power.backlight-helper" ||
+         action.id == "org.xfce.power.xfce4-pm-helper") &&
+        subject.isInGroup("users")) {
+        return polkit.Result.YES;
+    }
+});

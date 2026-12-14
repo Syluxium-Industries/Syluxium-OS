@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Syluxium: no saved sessions, no logout prompt checkbox clutter. -->
+<!-- Syluxium: no saved sessions, no logout prompt checkbox clutter.
+     Sleep (suspend) is offered: /usr/sbin/pm-suspend does it; hibernation
+     needs a swap partition Syluxium does not make. -->
 <channel name="xfce4-session" version="1.0">
   <property name="general" type="empty">
     <property name="SaveOnExit" type="bool" value="false"/>
@@ -8,7 +10,7 @@
   </property>
   <property name="shutdown" type="empty">
     <property name="ShowHibernate" type="bool" value="false"/>
-    <property name="ShowSuspend" type="bool" value="false"/>
+    <property name="ShowSuspend" type="bool" value="true"/>
     <property name="ShowHybridSleep" type="bool" value="false"/>
   </property>
 </channel>

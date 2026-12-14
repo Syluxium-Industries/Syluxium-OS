@@ -43,7 +43,7 @@ set_resolution() {
     awk -v res="$res" '
         /^[ \t]*resolution:/ { next }
         { print }
-        # (every entry: the Linux kernel, or Syluxium's own kernel)
+        # (every entry: the Linux kernel, or the experimental own kernel)
         /^[ \t]*path:[ \t]*boot\(\):\/boot\/(vmlinuz|syluxium\.elf)/ { print "    resolution: " res }
     ' "$CONF" > "$CONF.new" && mv "$CONF.new" "$CONF" && sync
 }

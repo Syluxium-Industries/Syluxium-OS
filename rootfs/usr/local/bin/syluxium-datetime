@@ -1,0 +1,76 @@
+#!/bin/bash
+# Date and Time: the time zone, and whether the clock is set from the
+# Internet. (Syluxium has no systemd, so timedatectl and the desktops'
+# time settings that use it don't work; this does the same with files.)
+#   syluxium-datetime                  graphical
+#   syluxium-datetime --zone Area/City set the time zone (administrator)
+#   syluxium-datetime --sync           set the clock from the Internet now (administrator)
+# The time zone is /etc/localtime (a link into /usr/share/zoneinfo) and
+# /etc/timezone, as on Debian; network time is chronyd (started at boot).
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+TITLE="Date and Time"
+dlg() { yad --title "$TITLE" --window-icon preferences-system-time --center --borders 12 "$@" 2>/dev/null; }
+
+current_zone() {
+    local z
+    z=$(cat /etc/timezone 2>/dev/null)
+    [ -n "$z" ] || z=$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')
+    echo "${z:-UTC}"
+}
+
+# Every zone (Area/City), from the time zone database's own list.
+zones() {
+    { awk '!/^#/ && NF >= 3 {print $3}' /usr/share/zoneinfo/zone1970.tab 2>/dev/null; echo UTC; } | LC_ALL=C sort -u
+}
+
+case "$1" in
+--zone)
+    zone=$2
+    # Only real zone names: letters, digits, _ + - and / (no "..").
+    echo "$zone" | grep -Eq '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' && [ -f "/usr/share/zoneinfo/$zone" ] ||
+        { echo "unknown time zone: $zone" >&2; exit 2; }
+    [ "$(id -u)" = 0 ] || exec syluxium-sudo --why "The time zone is the same for everyone on this computer." "$0" "$@"
+    ln -sfn "/usr/share/zoneinfo/$zone" /etc/localtime.new && mv -fT /etc/localtime.new /etc/localtime
+    echo "$zone" > /etc/timezone
+    exit 0
+    ;;
+--sync)
+    [ "$(id -u)" = 0 ] || exec syluxium-sudo --why "Setting the clock changes it for everyone on this computer." "$0" "$@"
+    pidof chronyd > /dev/null || { echo "network time (chronyd) isn't running" >&2; exit 1; }
+    chronyc burst 4/4 > /dev/null && sleep 10 && chronyc makestep > /dev/null
+    exit $?
+    ;;
+esac
+
+while :; do
+    zone=$(current_zone)
+    if pidof chronyd > /dev/null; then
+        if chronyc -n tracking 2>/dev/null | grep -q '^Leap status *: Normal'; then
+            ntp="On: set from the Internet ($(chronyc -n tracking 2>/dev/null | awk -F': ' '/^Reference ID/ {print $2}' | sed 's/.*(\(.*\))/\1/'))"
+        else
+            ntp="On: waiting for an Internet connection"
+        fi
+    else
+        ntp="Off (boot option nontp, or chrony is not installed)"
+    fi
+    dlg --image preferences-system-time --width 440 \
+        --text "<b>$(date '+%A, %-d %B %Y   %H:%M')</b>
+
+Time zone: <b>$zone</b>
+Network time: $ntp
+
+Programs started from now on use a new time zone; the taskbar clock follows at the next login." \
+        --button "Change time zone:2" --button "Set the clock now:3" --button "Close:0"
+    case $? in
+    2)
+        choice=$(zones | dlg --list --width 420 --height 520 --text "Choose the time zone (type to search):" \
+            --search-column 1 --no-headers --column "Zone" --print-column 1 --separator "" \
+            --button "Cancel:1" --button "OK:0")
+        [ -n "$choice" ] && [ "$choice" != "$zone" ] && "$0" --zone "$choice"
+        ;;
+    3)
+        "$0" --sync || dlg --image dialog-warning --text "The clock couldn't be set from the Internet now. Is there a connection?" --button "OK:0"
+        ;;
+    *) exit 0 ;;
+    esac
+done

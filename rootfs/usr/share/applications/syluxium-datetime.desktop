@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Date and Time
+GenericName=Time Zone
+Comment=Change the time zone and set the clock from the Internet
+Exec=syluxium-datetime
+Icon=preferences-system-time
+Categories=GTK;Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

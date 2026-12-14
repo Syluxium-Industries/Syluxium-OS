@@ -7,7 +7,9 @@
 # "desktop") or the recovery menu (boot entry "Recovery") once per boot.
 # The live system (its user has no password anyway) and test boots
 # (serialmirror) keep the root shell Syluxium's own kernel gave.
-export HOME=/root USER=root LOGNAME=root SHELL=/bin/bash TERM=linux TZ=UTC
+# (no TZ: the time zone is /etc/localtime, which the installer and Date and
+# Time set; TZ here reached the login screen and every desktop session)
+export HOME=/root USER=root LOGNAME=root SHELL=/bin/bash TERM=linux
 export PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
 cd /root 2>/dev/null || cd /
 cmdline=$(cat /proc/cmdline 2>/dev/null)
