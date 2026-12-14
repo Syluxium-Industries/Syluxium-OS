@@ -1,0 +1,25 @@
+# Android's debugging port, root's only. Loaded at start-up (rc.sysinit) and
+# again whenever the Android container starts (syluxium-android-container);
+# the boot option nofirewall does not turn it off.
+#
+# Android's adbd listens on TCP port 5555 and, in Waydroid's system image,
+# takes every connection without asking for a key (ro.adb.secure=0) and
+# grants "adb root" (ro.debuggable=1). The container shares this computer's
+# network and runs as root without seccomp or AppArmor, so a shell on that
+# port is a root shell on this computer. Only root may connect to it
+# (sudo adb connect 127.0.0.1:5555), and nothing from another computer.
+table inet syluxium_android
+delete table inet syluxium_android
+
+table inet syluxium_android {
+    chain input {
+        type filter hook input priority filter - 10; policy accept;
+        iifname != "lo" tcp dport 5555 drop
+    }
+    chain output {
+        # (locally made connections to one of this computer's own addresses;
+        # a developer's adb to a phone on the network is not touched)
+        type filter hook output priority filter; policy accept;
+        fib daddr type local tcp dport 5555 meta skuid != 0 reject with tcp reset
+    }
+}

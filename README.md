@@ -88,7 +88,8 @@ Boot menu (the picker on UEFI machines; **Esc** lists every entry as text):
 - **Syluxium**: the desktop
 - **Safe mode: no GPU drivers** (`nomodeset`): for display problems (boot option `nonvidia`: nouveau
   instead of NVIDIA's driver)
-- **Text console**, **Recovery** (repair disks and packages, reset settings or passwords)
+- **Text console**, **Recovery** (repair disks and packages, reset settings or passwords; an
+  installed system asks for an administrator's password first)
 - **In memory**: the whole system loaded into RAM (for sticks whose ext4 partition is damaged)
 
 ## Layout

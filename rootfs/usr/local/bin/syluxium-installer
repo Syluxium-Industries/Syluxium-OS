@@ -930,7 +930,9 @@ class Installer:
     # -------- installing --------
     def command(self):
         lay, var = self.keyboard()
-        cmd = ["syluxium-install", "--user", self.user.get_text(), "--password", self.pass1.get_text(),
+        # (the password goes in on standard input: a command line can be
+        # read from the process list by every program running)
+        cmd = ["syluxium-install", "--user", self.user.get_text(), "--password-stdin",
                "--fullname", self.fullname.get_text() or self.user.get_text(), "--hostname", self.host.get_text(),
                "--timezone", self._zone, "--keyboard", f"{lay}({var})" if var else lay]
         if self.mode_erase.get_active():
@@ -955,13 +957,16 @@ class Installer:
         self.show(7)
         GLib.timeout_add_seconds(9, self.show_slide)
         GLib.timeout_add(300, self.flush_details)
-        threading.Thread(target=self.worker, args=(self.command(),), daemon=True).start()
+        threading.Thread(target=self.worker, args=(self.command(), self.pass1.get_text()), daemon=True).start()
 
-    def worker(self, cmd):
+    def worker(self, cmd, password):
         ok = False
         try:
             with open(LOG, "w") as log:
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True)
+                p.stdin.write(password + "\n")
+                p.stdin.close()
                 for line in p.stdout:
                     log.write(line)
                     log.flush()

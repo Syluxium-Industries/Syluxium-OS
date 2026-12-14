@@ -1,6 +1,61 @@
 #!/bin/bash
 # Syluxium Recovery: started by the "Recovery" boot entry (boot option
 # "recovery") instead of the desktop. Fix what keeps Syluxium from starting.
+#
+# On an installed system an administrator's password is asked first: the
+# menu gives a root shell and resets passwords, so without that question
+# anyone at the keyboard could pick this boot entry and take over the
+# computer (the text consoles ask for a login for the same reason). The live
+# system (its user has no password) goes straight to the menu.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+live=
+grep -qw root=LABEL=SYLUXLIVE /proc/cmdline 2>/dev/null && live=1
+case "$(awk '$2 == "/" {t = $3} END {print t}' /proc/mounts)" in rootfs|ramfs|tmpfs) live=1 ;; esac
+
+# Administrators: members of "sudo" whose account has a password (unix_chkpwd
+# checks it against /etc/shadow; run by root it may check any account).
+admins() {
+    local u
+    for u in $(getent group sudo | cut -d: -f4 | tr ',' ' '); do
+        case "$(getent shadow "$u" | cut -d: -f2)" in ""|"!"*|"*"*) ;; *) echo "$u" ;; esac
+    done
+}
+check_password() { # user password -> 0 when right
+    printf '%s\0' "$2" | /usr/sbin/unix_chkpwd "$1" nonull 2>/dev/null
+}
+authenticate() {
+    local list u pw try
+    list=$(admins)
+    if [ -z "$list" ]; then
+        # Nobody to ask (no administrator has a password): nothing to protect
+        # with one either.
+        return 0
+    fi
+    for try in 1 2 3; do
+        echo
+        echo "  Syluxium Recovery: an administrator's password is needed."
+        echo "  (Just press Enter to start Syluxium normally instead.)"
+        echo
+        read -r -p "  Administrator user name: " u || exit 0
+        [ -n "$u" ] || exec /usr/local/bin/startdesktop
+        IFS= read -r -s -p "  Password: " pw || exit 0
+        echo
+        case " $(echo $list) " in
+            *" $u "*) check_password "$u" "$pw" && return 0 ;;
+        esac
+        pw=
+        echo "  That is not an administrator's name and password."
+        sleep 2
+    done
+    echo "  Restarting."
+    sleep 2
+    reboot
+    exit 1
+}
+
+clear
+[ -n "$live" ] || authenticate
 clear
 while :; do
     echo

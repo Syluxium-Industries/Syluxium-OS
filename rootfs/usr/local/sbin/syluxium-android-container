@@ -68,6 +68,15 @@ adapt_config() {
 
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 
+# Android's adbd takes anyone on TCP port 5555 as root (see the file): with
+# the host's network and a root container, that is root on this computer.
+# Start-up loads the rule; here again in case the rules were flushed since.
+guard_adb() {
+    command -v nft > /dev/null || return 0
+    nft -f /etc/syluxium/firewall-android.nft 2>> "$LOG" ||
+        echo "$(date '+%F %T') warning: the adb port rule could not be loaded" >> "$LOG"
+}
+
 # Waydroid's container manager answers on the system bus (id.waydro.Container).
 manager_on_bus() {
     dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
@@ -163,6 +172,7 @@ start)
     running && exit 0
     setup_binder || { echo "binderfs devices could not be made" >&2; exit 3; }
     adapt_config
+    guard_adb
     mkdir -p /run/dbus
     # The system bus (Waydroid's container manager lives on it): started if
     # nothing answers there (a socket can be left over from a bus that died).

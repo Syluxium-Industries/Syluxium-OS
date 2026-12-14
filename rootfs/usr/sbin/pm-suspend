@@ -32,10 +32,24 @@ for pid in $(pidof xfce4-session 2>/dev/null); do
     [ -n "$user" ] || continue
     hash=$(awk -F: -v u="$user" '$1 == u {print $2; exit}' /etc/shadow 2>/dev/null)
     [ -n "$hash" ] || continue
-    env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|HOME|XDG_RUNTIME_DIR)=')
     gid=$(awk '/^Gid:/ {print $2}' "/proc/$pid/status")
-    env -i PATH=/usr/local/bin:/usr/bin:/bin USER="$user" LOGNAME="$user" $env \
-        setpriv --reuid="$uid" --regid="$gid" --init-groups xflock4 > /dev/null 2>&1 9>&- &
+    # Privileges dropped first, then the session's display variables are
+    # read from its environment (by the user, from the user's own process)
+    # one by one, never through the shell's word splitting: a value with a
+    # space in it, which the user chooses, must not turn into a command
+    # that root runs.
+    setpriv --reuid="$uid" --regid="$gid" --init-groups \
+        env -i PATH=/usr/local/bin:/usr/bin:/bin USER="$user" LOGNAME="$user" python3 - "$pid" <<'PY' > /dev/null 2>&1 9>&- &
+import os, sys
+keep = (b"DISPLAY", b"XAUTHORITY", b"DBUS_SESSION_BUS_ADDRESS", b"HOME", b"XDG_RUNTIME_DIR")
+env = dict(os.environ)
+with open(f"/proc/{int(sys.argv[1])}/environ", "rb") as f:
+    for item in f.read().split(b"\0"):
+        k, sep, v = item.partition(b"=")
+        if sep and k in keep:
+            env[os.fsdecode(k)] = os.fsdecode(v)
+os.execvpe("xflock4", ["xflock4"], env)
+PY
     say "suspend: locking the desktop of $user"
 done
 # (the locker draws before the screen goes dark, so the desktop never shows

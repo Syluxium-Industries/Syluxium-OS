@@ -641,6 +641,9 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@# sudo rules are root's only.
 	@chmod 700 $(ROOTFS)/root
 	@chmod 440 $(ROOTFS)/etc/sudoers.d/*
+	@# The password hashes (the copy made them world-readable; chpasswd keeps
+	@# a file's mode, so an installed system would have shown them to everyone).
+	@chmod 640 $(ROOTFS)/etc/shadow $(ROOTFS)/etc/gshadow
 	@# Secrets the package scripts made at build time would be the same on
 	@# every Syluxium computer: the "snakeoil" TLS key goes (nothing in the
 	@# image uses it; make-ssl-cert generate-default-snakeoil makes one).
@@ -650,7 +653,10 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@# fileshareset edits Samba/NFS shares (neither is installed), and
 	@# kpac_dhcp_helper asks DHCP for a proxy script (WPAD, a spoofable way
 	@# to pick a proxy). They run as ordinary programs instead.
-	@for f in /opt/trinity/bin/fileshareset /opt/trinity/bin/kpac_dhcp_helper; do \
+	@# LXC's lxc-user-nic (setuid root: network devices for containers run
+	@# by ordinary users, which Syluxium has none of; Android's container
+	@# runs as root and uses the host's network) likewise.
+	@for f in /opt/trinity/bin/fileshareset /opt/trinity/bin/kpac_dhcp_helper /usr/libexec/lxc/lxc-user-nic; do \
 	    [ ! -f $(ROOTFS)$$f ] || chmod u-s,g-s $(ROOTFS)$$f; \
 	    sed -i "\| $$f\$$|d" $(ROOTFS)/var/lib/syluxium/modes; done
 	@# Menu entries read "Control Panel", "Start Menu", ... rather than TDE's names.

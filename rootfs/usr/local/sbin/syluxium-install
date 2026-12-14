@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install Syluxium from the running (live) system onto a disk.
-#   syluxium-install --disk /dev/sdX --user NAME --password PASS
+#   syluxium-install --disk /dev/sdX --user NAME --password PASS | --password-stdin
 #                    [--fullname "Full Name"] [--hostname NAME] [--progress CMD]
 #                    [--timezone Europe/Berlin] [--keyboard us] [--autologin]
 #                    [--remove "package ..."]   (software left out; apt removes it
@@ -27,6 +27,9 @@ while [ $# -gt 0 ]; do
         --disk) DISK=$2; shift ;;
         --user) USERNAME=$2; shift ;;
         --password) PASSWORD=$2; shift ;;
+        # (the graphical installer passes it this way: a command line shows
+        # in the process list, standard input doesn't)
+        --password-stdin) IFS= read -r PASSWORD ;;
         --fullname) FULLNAME=$2; shift ;;
         --hostname) HOSTNAME_NEW=$2; shift ;;
         --progress) PROGRESS=$2; shift ;;
@@ -157,7 +160,14 @@ userdel -P "$TARGET" syluxium 2>/dev/null || true
 groupdel -P "$TARGET" syluxium 2>/dev/null || true
 useradd -P "$TARGET" -m -s /bin/bash -c "$FULLNAME" -G sudo,audio,video,input,plugdev,netdev,users "$USERNAME"
 echo "$USERNAME:$PASSWORD" | chpasswd -P "$TARGET"
+# (the password hashes stay root's and the shadow group's, whatever mode the
+# live system's copy had)
+chown 0:42 "$TARGET/etc/shadow" "$TARGET/etc/gshadow" && chmod 640 "$TARGET/etc/shadow" "$TARGET/etc/gshadow"
 sed -i "s/^DefaultUser=.*/DefaultUser=$USERNAME/" "$TARGET/etc/trinity/tdm/tdmrc"
+# The live system's user has no password, so its login screen takes empty
+# ones; the installed system's accounts all have one, and an account that
+# somehow lost its password must not be a free login.
+sed -i "s/^AllowNullPasswd=true/AllowNullPasswd=false/" "$TARGET/etc/trinity/tdm/tdmrc"
 
 step 6 "Setting the computer name"
 echo "$HOSTNAME_NEW" > "$TARGET/etc/hostname"

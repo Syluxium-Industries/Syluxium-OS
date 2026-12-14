@@ -63,6 +63,11 @@ if ! grep -qw nofirewall /proc/cmdline && command -v nft > /dev/null; then
         [ -f "$f" ] && nft -f "$f" 2>> /var/log/syluxium-firewall.log
     done
 fi
+# Android's debugging port (a root shell on this computer) for root only;
+# not a firewall setting, so nofirewall leaves it in place.
+if command -v nft > /dev/null; then
+    nft -f /etc/syluxium/firewall-android.nft 2>> /var/log/syluxium-firewall.log
+fi
 # File owners and setuid bits from the packages' install scripts (the image
 # is packed as root): now, before any user can log in on a console.
 /usr/local/sbin/syluxium-early
