@@ -7,7 +7,8 @@ import subprocess
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, Pango  # noqa: E402
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk, GLib, Pango  # noqa: E402
 
 DEVICE_LIST = "/sys/kernel/syluxium/devices"
 
@@ -303,7 +304,7 @@ def message(parent, text, secondary="", kind=Gtk.MessageType.INFO, buttons=Gtk.B
 
 class AdminRunner:
     """Runs commands as root through sudo with the user's own password (asked
-    once per window), like the App Store's administrator prompt."""
+    once per window)."""
 
     def __init__(self, parent, why="This changes the computer for everyone."):
         self.parent, self.why, self.password = parent, why, None
@@ -332,7 +333,14 @@ class AdminRunner:
             box.add(row)
             entry = Gtk.Entry(visibility=False, activates_default=True)
             box.add(entry)
+            if self.parent is None:
+                # (on its own, e.g. syluxium-sudo from the menu: the window
+                # manager's focus-stealing prevention would leave it unfocused)
+                d.set_position(Gtk.WindowPosition.CENTER)
+                d.set_keep_above(True)
             d.show_all()
+            if self.parent is None:
+                d.present_with_time(Gdk.CURRENT_TIME)
             r = d.run()
             pw = entry.get_text()
             d.destroy()

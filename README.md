@@ -26,10 +26,13 @@ Highlights:
   and Vulkan, Wi-Fi and Bluetooth, laptop audio, touchpads, USB plug and play, with Debian's firmware
   packages included.
 - **Android apps**: an Android system (LineageOS through Waydroid) runs in a container; apps get their
-  own desktop windows, Start-menu entries and icons; install an `.apk` by double-click or from F-Droid's
-  catalogue in the App Store.
-- **Ready to use**: a step-by-step installer (alongside Windows too, BIOS and UEFI), App Store and
-  updates through apt, Task Manager, Device Manager, Disk Management, recovery mode, and dGPUFG
+  own desktop windows, Start-menu entries and icons; install an `.apk` by double-click or from a store
+  app inside Android.
+- **Security tools**: Kali Linux's tools (nmap, Metasploit, Burp Suite, Wireshark, aircrack-ng, ...)
+  install from Synaptic; Kali's repository only adds what Debian doesn't have and never replaces a
+  Debian package.
+- **Ready to use**: a step-by-step installer (alongside Windows too, BIOS and UEFI), Synaptic Package
+  Manager (every Debian package, updates, software sources), Task Manager, Device Manager, Disk Management, recovery mode, and dGPUFG
   (dual-GPU frame generation) preinstalled.
 - **Runs from a USB stick**: straight from the stick, collecting boot logs from every machine it's tried on.
 
@@ -43,8 +46,8 @@ Highlights:
 | ![Desktop](docs/screenshots/5-desktop.png) | ![Installer](docs/screenshots/6-installer.png) |
 | **5. Start menu**: favourites, categories, search | **6. Terminal** in Dusk colours |
 | ![Start menu](docs/screenshots/7-start-menu.png) | ![Terminal](docs/screenshots/8-terminal.png) |
-| **7. App Store**: 70,000 Debian packages, featured programs, updates | **8. App Store settings**: software sources on and off, add a repository |
-| ![App Store](docs/screenshots/9-app-store.png) | ![App Store settings](docs/screenshots/10-app-store-sources.png) |
+| **7. Synaptic Package Manager**: Kali's tool groups next to every Debian package | **8. Software sources** in Synaptic: on and off, add a repository |
+| ![Synaptic](docs/screenshots/9-synaptic.png) | ![Synaptic repositories](docs/screenshots/10-synaptic-repositories.png) |
 
 ## Made On Linux (Arch / CachyOS)
 
@@ -108,8 +111,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 - 🟡 Wayland shell (Wayfire): preview
 - ✅ Installer: step-by-step, alongside Windows, real progress and "Show details"
 - ✅ Network (DHCP, Network Connections, Wi-Fi), sound, USB and input hot-plug
-- ✅ Android apps (Waydroid): desktop windows, .apk install, F-Droid in the App Store
-- ✅ Windows programs (Wine), App Store, updates through apt, Recovery
+- ✅ Android apps (Waydroid): desktop windows, .apk install
+- ✅ Windows programs (Wine), Synaptic Package Manager, Kali's security tools, Recovery
 - ✅ GPU drivers: AMD (amdgpu, video decoding), Intel, NVIDIA's own driver (550) or nouveau, chosen per card
 - 🟡 Real-hardware testing: NVIDIA and AMD desktops in progress
 - ⬜ Steam with Proton out of the box (NVIDIA's 32-bit libraries)

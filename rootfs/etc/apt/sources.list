@@ -1,0 +1,7 @@
+# Syluxium's packages come from Debian 13 (trixie), with its updates and
+# security fixes. All four sections: main, contrib (b43 firmware cutter, ...),
+# non-free (the NVIDIA driver) and non-free-firmware (device firmware).
+# (One-line format, so Synaptic's Settings > Repositories can show and edit it.)
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main contrib non-free non-free-firmware
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware

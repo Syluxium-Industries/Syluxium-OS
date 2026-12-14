@@ -155,6 +155,10 @@ DEBIAN_PKGS  += fonts-wqy-microhei
 # and udev to load them for the hardware it finds. systemd itself stays out:
 # busybox init runs Syluxium's start-up (rootfs/etc/inittab).
 DEBIAN_PKGS  += linux-image-amd64 kmod udev systemd-standalone-sysusers firmware-linux-free xserver-xorg-input-libinput util-linux plymouth plymouth-label
+# Software: Synaptic Package Manager (every Debian package, updates, software
+# sources) and GDebi for a downloaded .deb (double-click). Both start as
+# administrator through syluxium-sudo (polkit can't ask without logind).
+DEBIAN_PKGS  += synaptic gdebi
 # NVIDIA's driver (Debian's non-free nvidia 550: GeForce GTX 750 / 900 series
 # and newer, up to RTX 40): its userspace here (OpenGL, Vulkan, VDPAU/VA-API
 # video, NVENC, CUDA, nvidia-smi and nvidia-settings), its kernel modules

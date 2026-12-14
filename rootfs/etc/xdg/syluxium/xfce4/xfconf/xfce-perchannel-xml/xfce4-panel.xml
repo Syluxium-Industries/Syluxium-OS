@@ -57,7 +57,7 @@
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
         <value type="string" value="thunar.desktop"/>
-        <value type="string" value="syluxium-appstore.desktop"/>
+        <value type="string" value="synaptic.desktop"/>
         <value type="string" value="syluxium-personalize.desktop"/>
         <value type="string" value="syluxium-taskmgr.desktop"/>
         <value type="string" value="syluxium-controlpanel.desktop"/>

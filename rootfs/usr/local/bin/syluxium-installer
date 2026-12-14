@@ -54,7 +54,7 @@ SOFTWARE = [
 SLIDES = [
     ("Welcome to Syluxium", "A complete desktop with a launcher, taskbar and file manager. "
                             "Everything you need is one click away.", "logo"),
-    ("Your programs", "Thousands of programs from the App Store, Windows programs through Wine, "
+    ("Your programs", "Thousands of Debian programs through Synaptic Package Manager, Windows programs through Wine, "
                       "and Linux apps out of the box.", "system-software-install"),
     ("Stay connected", "Wired and Wi-Fi networking, printing, and a full web browser.", "network-wireless"),
     ("Made for your hardware", "Graphics, sound, USB and Wi-Fi drivers start automatically, and the "
@@ -1060,7 +1060,7 @@ def screenshots(app, out):
                 f"'/run/syluxium-live/usr/{p}' -> '/mnt/syluxium-target/usr/{p}'" for p in (
                     "bin/xfce4-panel", "bin/xfwm4", "lib/x86_64-linux-gnu/libgtk-3.so.0.2409.32",
                     "lib/x86_64-linux-gnu/libxfce4ui-2.so.0.0.0", "share/icons/Dusk/index.theme",
-                    "share/backgrounds/syluxium/dusk.jpg", "local/bin/syluxium-appstore",
+                    "share/backgrounds/syluxium/dusk.jpg", "local/bin/syluxium-update",
                     "local/bin/syluxium-installer")))
         if app.PAGES[i] == "done":
             app.done_icon.set_from_icon_name("emblem-default", Gtk.IconSize.DIALOG)

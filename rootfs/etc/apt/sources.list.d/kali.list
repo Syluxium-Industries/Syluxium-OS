@@ -1,0 +1,5 @@
+# Kali Linux's security tools (nmap, Metasploit, Burp Suite, aircrack-ng, ...):
+# install them from Synaptic (search "kali-tools" for Kali's groups of tools).
+# Kali's repository can only add packages Debian doesn't have; it never replaces
+# a Debian package (see /etc/apt/preferences.d/kali).
+deb [signed-by=/usr/share/keyrings/kali-archive-keyring.gpg] https://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware

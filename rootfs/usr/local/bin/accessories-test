@@ -58,7 +58,7 @@ os.execvp(sys.argv[1], sys.argv[1:])' "$@" ) < /dev/null >> $LOG 2>&1
 }
 place() { for i in $(seq 1 30); do w=$(xdotool search --onlyvisible --name "$1" 2>/dev/null | head -1); [ -n "$w" ] && xdotool windowmove "$w" "$2" "$3" && return 0; sleep 0.5; done; say "no window '$1'"; return 1; }
 
-phase=${ACCTEST_PHASES:-"notify apps snip term gtk xfconf netconn mdns menu store craft"}
+phase=${ACCTEST_PHASES:-"notify apps snip term gtk xfconf netconn mdns menu store"}
 for p in $phase; do case $p in
 notify)
     say "env: $(echo "$env" | tr '\n' ' ' | cut -c1-300)"
@@ -163,23 +163,11 @@ netconn)
     pkill -f syluxium-netconn ;;
 store)
     say "apt-get update: $(apt-get update 2>&1 | tail -1)"
-    asuser syluxium-appstore --search craft &
-    place "Syluxium App Store" 40 30
+    synaptic > /dev/null 2>&1 &
+    place "Synaptic Package Manager" 40 30
     sleep 25
     shot store
-    pkill -f syluxium-appstore ;;
-craft)
-    say "release: $(python3 -c "
-import importlib.machinery as m
-s = m.SourceFileLoader('store', '/usr/local/bin/syluxium-appstore').load_module()
-r = s.optional_release('anicraft')
-print(r[0], r[1], r[2], s.download(r[1], '/tmp/anicraft.deb', r[2], r[3], lambda f: None))" 2>&1 | tail -1)"
-    say "install: $(DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/anicraft.deb mesa-vulkan-drivers libvulkan1 2>&1 | tail -2 | tr '\n' ' ')"
-    asuser anicraft &
-    sleep 30
-    pgrep -x anicraft > /dev/null && say "anicraft running" || say "anicraft NOT running: $(tail -5 $LOG | tr '\n' '|')"
-    shot craft
-    pkill -x anicraft ;;
+    pkill -x synaptic ;;
 mdns)
     # Multicast (mDNS), packet info, netlink credentials and events,
     # /sys/class/net, ethtool, then printer discovery end to end: a

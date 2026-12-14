@@ -1,0 +1,4 @@
+# The classic desktop and its login screen (Trinity, R14.1.x) from Trinity's own
+# repository. Its mirrors redirect to plain HTTP; apt checks every package
+# against Trinity's keys (only those, for this repository only).
+deb [signed-by=/usr/share/keyrings/trinity-archive-keyring.gpg] http://mirror.ppa.trinitydesktop.org/trinity/deb/trinity-r14.1.x trixie main deps

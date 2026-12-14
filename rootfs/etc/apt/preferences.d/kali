@@ -1,0 +1,14 @@
+# Kali's repository: low priority. A package Debian has always comes from
+# Debian (even when Kali's is newer), so Syluxium stays a Debian system; tools
+# only Kali has can still be installed and are updated from Kali. A tool that
+# needs newer system libraries than Debian's is refused instead of mixing them.
+Package: *
+Pin: release o=Kali
+Pin-Priority: 50
+
+# Exception: a small library Kali rebuilt that its tools need exactly
+# (Metasploit, through Oracle's client library). Only this may come from Kali
+# when Kali's version is newer.
+Package: libaio1t64
+Pin: release o=Kali
+Pin-Priority: 500

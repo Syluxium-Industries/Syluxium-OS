@@ -1,7 +1,8 @@
 #!/bin/bash
 # Android apps on Syluxium (Waydroid), each app its own window on the desktop.
 #
-#   syluxium-android                  open the Android Apps overview (setup the first time)
+#   syluxium-android                  Android's own home screen (setup the first time); apps come
+#                                     from .apk files (double-click) or a store app inside Android
 #   syluxium-android ensure           set up if needed, start Android in the background
 #   syluxium-android launch PACKAGE   open an Android app as a window
 #   syluxium-android install FILE.apk install an app (the .apk dialog uses this)
@@ -34,8 +35,8 @@ notify() { # title, text (shown only in a desktop session)
         notify-send -a "Android Apps" -i android "$1" "$2" 2>/dev/null
 }
 
-# (the message box doesn't hold this script up: callers such as the App Store
-# wait for its exit; programs that show the error themselves set
+# (the message box doesn't hold this script up: callers such as the .apk
+# dialog wait for its exit; programs that show the error themselves set
 # SYLUXIUM_ANDROID_QUIET=1)
 fail() {
     log "error: $*"
@@ -218,7 +219,7 @@ ensure_started() {
     log "Android is ready (${i}s)"
     fix_menu_entries
     # (detached from the caller's output: a caller reading it, such as the
-    # App Store or the .apk dialog, would wait for it until Android stops)
+    # .apk dialog, would wait for it until Android stops)
     (menu_watcher > /dev/null 2>&1 < /dev/null &)
     return 0
 }
@@ -231,10 +232,7 @@ list_apps() {
 }
 
 case "${1:-}" in
-"")
-    ensure && exec syluxium-appstore --android 2>/dev/null
-    ;;
-ensure)
+""|ensure)
     ensure
     ;;
 launch)

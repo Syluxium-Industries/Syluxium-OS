@@ -1,0 +1,14 @@
+[Desktop Entry]
+# Syluxium: shadows GDebi's own entry (installing needs the administrator
+# password; polkit can't ask for it without systemd-logind).
+Name=GDebi Package Installer
+GenericName=Package Installer
+Comment=Install a downloaded software package (.deb)
+Exec=syluxium-sudo --why "Installing a package changes the software on this computer for everyone." gdebi-gtk %f
+Icon=package-x-generic
+Terminal=false
+Type=Application
+Categories=System;
+MimeType=application/vnd.debian.binary-package;application/x-debian-package;application/x-deb;
+NoDisplay=true
+StartupNotify=true

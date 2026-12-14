@@ -26,6 +26,10 @@ import syluxium_sys as S  # noqa: E402
 runner = S.AdminRunner(None, why)
 if not runner.ready():
     sys.exit(126)
+# The password window really closes before this script waits for the program
+# (no GTK loop runs after this point; it stayed painted on top otherwise).
+while S.Gtk.events_pending():
+    S.Gtk.main_iteration()
 # The password goes in on standard input; the program keeps the display
 # (sudo keeps DISPLAY and XAUTHORITY).
 # sudo's env_reset drops the display's credentials (XAUTHORITY): pass the
@@ -36,7 +40,9 @@ display_env = [f"{k}={os.environ[k]}" for k in ("DISPLAY", "WAYLAND_DISPLAY", "X
                if os.environ.get(k)]
 if os.path.exists(xauth):
     display_env.append(f"XAUTHORITY={xauth}")
-p = subprocess.Popen(["sudo", "-S", "-p", "", "--", "env"] + display_env + args, stdin=subprocess.PIPE)
+# (HOME is root's, so the program's settings files don't land in the user's
+# home folder owned by root)
+p = subprocess.Popen(["sudo", "-S", "-p", "", "--", "env", "HOME=/root"] + display_env + args, stdin=subprocess.PIPE)
 try:
     p.stdin.write(((runner.password or "") + "\n").encode())
     p.stdin.close()
