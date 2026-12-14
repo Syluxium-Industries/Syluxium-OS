@@ -22,6 +22,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 MIRROR = "https://deb.debian.org/debian"
@@ -39,6 +40,67 @@ def fetch(url: str, dest: str) -> None:
     with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
         shutil.copyfileobj(r, f)
     os.replace(tmp, dest)
+
+
+# Each repository's signing keys (tools/keys). A package index is used only
+# if its SHA256 is listed in the repository's InRelease and that InRelease
+# carries a good signature from these keys: the per-package SHA256 checks
+# below then chain up to the repository's key, whatever the transport
+# (Trinity's mirrors redirect to plain HTTP).
+KEYS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "keys")
+SIGNING_KEYS = (
+    ("deb.debian.org/", ("debian-archive-trixie-stable.gpg", "debian-archive-trixie-automatic.gpg")),
+    ("trinitydesktop.org/", ("trinity-archive-keyring.gpg",)),
+    ("repo.waydro.id", ("waydroid.gpg",)),
+)
+
+
+def release_hashes(base: str, suite: str) -> dict:
+    """{path: sha256} from the repository's InRelease, after checking its
+    signature with gpgv. Exits when there are no keys for it or the
+    signature is bad."""
+    keyrings = next((k for host, k in SIGNING_KEYS if host in base), None)
+    if not keyrings:
+        sys.exit(f"no signing keys known for {base} (tools/debian-fetch.py SIGNING_KEYS)")
+    req = urllib.request.Request(f"{base}/dists/{suite}/InRelease",
+                                 headers={"User-Agent": "Syluxium-debian-fetch/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        signed = r.read()
+    # (Debian signs with its previous release's key too, which isn't in our
+    # keyring: gpgv then fails as a whole, so its status lines decide: at
+    # least one good signature from our keys and no bad one.)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "Release")
+        cmd = ["gpgv", "--quiet", "--status-fd", "1", "--output", out]
+        for k in keyrings:
+            cmd += ["--keyring", os.path.join(KEYS, k)]
+        p = subprocess.run(cmd + ["-"], input=signed, capture_output=True)
+        status = [line.split()[1] for line in p.stdout.decode(errors="replace").splitlines()
+                  if line.startswith("[GNUPG:] ") and len(line.split()) > 1]
+        if "VALIDSIG" not in status or "BADSIG" in status:
+            sys.exit(f"{base} {suite}: InRelease signature check failed:\n{p.stderr.decode(errors='replace')}")
+        release = open(out, encoding="utf-8", errors="replace").read()
+    hashes, section = {}, None
+    for line in release.splitlines():
+        if not line.startswith(" "):
+            section = line.split(":")[0]
+            continue
+        f = line.split()
+        if section == "SHA256" and len(f) == 3:
+            hashes[f[2]] = f[0]
+    return hashes
+
+
+def fetch_index(base: str, suite: str, rel_path: str, dest: str) -> None:
+    """Download one Packages file and check it against the signed InRelease."""
+    want = release_hashes(base, suite).get(rel_path)
+    if not want:
+        sys.exit(f"{base} {suite}: {rel_path} is not listed in the signed InRelease")
+    fetch(f"{base}/dists/{suite}/{rel_path}", dest + ".unchecked")
+    if hashlib.sha256(open(dest + ".unchecked", "rb").read()).hexdigest() != want:
+        os.remove(dest + ".unchecked")
+        sys.exit(f"{base} {suite}: {rel_path} does not match the signed InRelease: refusing to use it")
+    os.replace(dest + ".unchecked", dest)
 
 
 def parse_index(text: str, base: str, packages: dict, provides: dict) -> None:
@@ -69,7 +131,7 @@ def load_index(suite: str, cache: str, extra_repos: list) -> dict:
     path = os.path.join(cache, f"Packages-{suite}-{ARCH}.xz")
     if not os.path.exists(path):
         print(f"  fetching package index for {suite}/{ARCH}", file=sys.stderr)
-        fetch(f"{MIRROR}/dists/{suite}/main/binary-{ARCH}/Packages.xz", path)
+        fetch_index(MIRROR, suite, f"main/binary-{ARCH}/Packages.xz", path)
     parse_index(lzma.open(path, "rt", encoding="utf-8").read(), MIRROR, packages, provides)
     for spec in extra_repos:
         base, rsuite, comps = spec.split("|")
@@ -78,7 +140,7 @@ def load_index(suite: str, cache: str, extra_repos: list) -> dict:
             path = os.path.join(cache, f"Packages-{tag}-{rsuite}-{comp}-{ARCH}.gz")
             if not os.path.exists(path):
                 print(f"  fetching package index {base} {rsuite}/{comp}/{ARCH}", file=sys.stderr)
-                fetch(f"{base}/dists/{rsuite}/{comp}/binary-{ARCH}/Packages.gz", path)
+                fetch_index(base, rsuite, f"{comp}/binary-{ARCH}/Packages.gz", path)
             parse_index(gzip.open(path, "rt", encoding="utf-8").read(), base, packages, provides)
     # A real package always wins over a "Provides:" of another one.
     for name in packages:

@@ -52,6 +52,7 @@ case "$MODE" in
     *) echo "unknown --mode $MODE" >&2; exit 2 ;;
 esac
 echo "$USERNAME" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "invalid user name: $USERNAME" >&2; exit 2; }
+echo "$HOSTNAME_NEW" | grep -Eq '^[A-Za-z0-9-]{1,63}$' || { echo "invalid computer name: $HOSTNAME_NEW" >&2; exit 2; }
 [ -n "$FULLNAME" ] || FULLNAME=$USERNAME
 
 step() { echo "[install] $1/10 $2"; [ -z "$PROGRESS" ] || $PROGRESS "$1" "$2" || true; }
@@ -142,6 +143,10 @@ mkdir -p "$TARGET"/{proc,sys,dev,run,mnt,media,tmp,boot/efi}
 chmod 1777 "$TARGET/tmp"
 rm -f "$TARGET/boot/logs"; rmdir "$TARGET/boot/logs-stick" 2>/dev/null || true  # the live stick's log folder
 rm -rf "$TARGET/home/"* "$TARGET/root/.ICEauthority" "$TARGET/root/.trinity/socket-"* 2>/dev/null || true
+# What identifies the live system goes: every computer installed from this
+# stick would share it (the new system makes its own at first start).
+rm -f "$TARGET/etc/machine-id" "$TARGET/var/lib/dbus/machine-id" \
+    "$TARGET/etc/ssl/private/ssl-cert-snakeoil.key" "$TARGET/etc/ssl/certs/ssl-cert-snakeoil.pem"
 
 step 5 "Creating your account"
 userdel -P "$TARGET" syluxium 2>/dev/null || true

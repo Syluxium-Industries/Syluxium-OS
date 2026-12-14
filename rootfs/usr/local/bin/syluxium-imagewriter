@@ -2,6 +2,7 @@
 """Image Writer: put an .iso / .img onto a USB stick or SD card, then check the copy."""
 import hashlib
 import os
+import subprocess
 import sys
 import threading
 sys.path.insert(0, "/usr/local/lib/syluxium/python")
@@ -107,7 +108,7 @@ def on_write(*_):
         return
     for name, _, _, _, mnt in d["parts"]:  # unmount it first
         if mnt:
-            os.system(f"umount '{mnt}' 2>/dev/null")
+            subprocess.run(["umount", mnt], stderr=subprocess.DEVNULL)  # (no shell: a mount point name is data)
     write.set_sensitive(False)
     threading.Thread(target=work, args=(src, f"/dev/{d['name']}", verify.get_active()), daemon=True).start()
 

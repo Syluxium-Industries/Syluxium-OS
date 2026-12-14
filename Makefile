@@ -97,7 +97,7 @@ DEBIAN_PKGS  += bluez-alsa-utils libasound2-plugin-bluez
 # Broadcom b43 Wi-Fi (iMacs, older MacBooks): tools/b43-firmware.sh cuts its
 # firmware out of Broadcom's driver at build time (syluxium-b43-firmware can
 # still do it on the machine).
-DEBIAN_CONTRIB_REPO := http://deb.debian.org/debian|$(DEBIAN_SUITE)|contrib
+DEBIAN_CONTRIB_REPO := https://deb.debian.org/debian|$(DEBIAN_SUITE)|contrib
 DEBIAN_PKGS  += b43-fwcutter
 # Accessories: WordPad (AbiWord, reads and writes .rtf/.doc/.odt), notify-send;
 # network printer discovery (mDNS: avahi-daemon, cups-browsed, .local names).
@@ -165,7 +165,7 @@ DEBIAN_PKGS  += apparmor
 # build, in Docker) into deps/nvidia/<kernel version>. At start-up
 # syluxium-gpu-select loads it for the cards it supports (nvidia-detect's
 # list), nouveau for the others.
-DEBIAN_NONFREE_REPO := http://deb.debian.org/debian|$(DEBIAN_SUITE)|non-free
+DEBIAN_NONFREE_REPO := https://deb.debian.org/debian|$(DEBIAN_SUITE)|non-free
 NVIDIA_PKGS  := nvidia-driver-libs nvidia-vulkan-icd xserver-xorg-video-nvidia nvidia-vdpau-driver nvidia-vaapi-driver \
                 nvidia-smi nvidia-settings nvidia-kernel-support nvidia-detect libcuda1 libnvidia-encode1
 DEBIAN_PKGS  += $(NVIDIA_PKGS)
@@ -540,7 +540,7 @@ $(DEBIAN_CONFIGURED): $(DEBIAN_STAMP) tools/configure-packages.sh
 
 # Device firmware from Debian's non-free-firmware section: the packages are
 # huge (GPU firmware), so only the files our drivers load are kept.
-FIRMWARE_REPO  := http://deb.debian.org/debian|$(DEBIAN_SUITE)|non-free-firmware
+FIRMWARE_REPO  := https://deb.debian.org/debian|$(DEBIAN_SUITE)|non-free-firmware
 FIRMWARE_PKGS  := firmware-mediatek firmware-realtek firmware-misc-nonfree firmware-intel-graphics firmware-amd-graphics firmware-nvidia-graphics firmware-iwlwifi firmware-brcm80211 firmware-atheros firmware-bnx2
 # Linux kernel: its drivers ask for much more (laptop audio DSPs, older Wi-Fi,
 # CPU microcode): every file of these packages goes into the system.
@@ -632,6 +632,22 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@for prog in $(DEBIAN_I386_PROGS); do cp $(DEBIAN_I386_ROOT)/usr/bin/$$prog $(ROOTFS)/usr/bin/$$prog-i386; done
 	@cp -r --remove-destination rootfs/. $(ROOTFS)/
 	@python3 tools/merge-accounts.py $(ROOTFS) $(DEBIAN_ROOT)
+	@# Permissions the copy above doesn't carry: root's home folder and the
+	@# sudo rules are root's only.
+	@chmod 700 $(ROOTFS)/root
+	@chmod 440 $(ROOTFS)/etc/sudoers.d/*
+	@# Secrets the package scripts made at build time would be the same on
+	@# every Syluxium computer: the "snakeoil" TLS key goes (nothing in the
+	@# image uses it; make-ssl-cert generate-default-snakeoil makes one).
+	@rm -f $(ROOTFS)/etc/ssl/private/ssl-cert-snakeoil.key $(ROOTFS)/etc/ssl/certs/ssl-cert-snakeoil.pem
+	@sed -i '\|/etc/ssl/private/ssl-cert-snakeoil.key$$|d' $(ROOTFS)/var/lib/syluxium/ownership
+	@# Trinity's setuid-root helpers for features Syluxium doesn't have:
+	@# fileshareset edits Samba/NFS shares (neither is installed), and
+	@# kpac_dhcp_helper asks DHCP for a proxy script (WPAD, a spoofable way
+	@# to pick a proxy). They run as ordinary programs instead.
+	@for f in /opt/trinity/bin/fileshareset /opt/trinity/bin/kpac_dhcp_helper; do \
+	    [ ! -f $(ROOTFS)$$f ] || chmod u-s,g-s $(ROOTFS)$$f; \
+	    sed -i "\| $$f\$$|d" $(ROOTFS)/var/lib/syluxium/modes; done
 	@# Menu entries read "Control Panel", "Start Menu", ... rather than TDE's names.
 	@python3 tools/debrand-tde.py $(ROOTFS)
 	@# Wayland-only programs' menu entries through syluxium-wayland-run.

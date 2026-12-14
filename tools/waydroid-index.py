@@ -10,10 +10,18 @@ all or amd64) to the cache file debian-fetch.py would have downloaded:
 Usage: waydroid-index.py <cache dir> [suite]
 """
 import gzip
+import hashlib
 import os
 import sys
 import time
 import urllib.request
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from importlib import import_module  # noqa: E402
+
+# (the signed InRelease check: debian-fetch.py's, with Waydroid's key)
+debian_fetch = import_module("debian-fetch")
 
 BASE = "https://repo.waydro.id"
 
@@ -27,8 +35,12 @@ def main() -> int:
     os.makedirs(cache, exist_ok=True)
     url = f"{BASE}/dists/{suite}/main/binary-all/Packages.gz"
     print(f"  fetching package index {url}", file=sys.stderr)
+    want = debian_fetch.release_hashes(BASE, suite).get("main/binary-all/Packages.gz")
     with urllib.request.urlopen(url, timeout=60) as r:
-        text = gzip.decompress(r.read()).decode("utf-8")
+        data = r.read()
+    if not want or hashlib.sha256(data).hexdigest() != want:
+        sys.exit(f"{url} does not match the repository's signed InRelease: refusing to use it")
+    text = gzip.decompress(data).decode("utf-8")
     keep = []
     for stanza in text.split("\n\n"):
         arch = ""

@@ -28,10 +28,9 @@ mounted() { grep -q "^/dev/$1 " /proc/mounts; }
 
 try_mount() {
     dev=$1
-    # blkid prints: /dev/sdb: LABEL="USBSTICK" UUID="..." TYPE="vfat"
-    info=$(blkid /dev/$dev 2>/dev/null)
-    type=$(echo "$info" | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
-    label=$(echo "$info" | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p')
+    # (one value each: a label can't pose as the file system type)
+    type=$(blkid -o value -s TYPE "/dev/$dev" 2>/dev/null)
+    label=$(blkid -o value -s LABEL "/dev/$dev" 2>/dev/null)
     case "$type" in vfat|exfat|ext2|ext3|ext4|ntfs) ;; *) return ;; esac
     # The Syluxium stick's own system partition (in-memory boots leave it unmounted).
     [ "$label" = SYLUXLIVE ] && return
@@ -40,11 +39,15 @@ try_mount() {
     [ -e "$dir" ] && dir=/media/${name}_$dev
     mkdir -p "$dir"
     u=$(desktop_user); g=$(id -g "$u" 2>/dev/null || echo "$u")
+    # nosuid, nodev: a stick made elsewhere (an ext4 one can carry a root-owned
+    # setuid shell or device files) must not give anyone root rights here.
+    # Programs on it still run (AppImages, installers).
+    safe=nosuid,nodev
     case "$type" in
-        vfat|exfat) mount -t "$type" -o "uid=$u,gid=$g,umask=022" "/dev/$dev" "$dir" ;;
+        vfat|exfat) mount -t "$type" -o "$safe,uid=$u,gid=$g,umask=022" "/dev/$dev" "$dir" ;;
         # (Linux's own NTFS driver, read and write)
-        ntfs) mount -t ntfs3 -o "uid=$u,gid=$g,umask=022" "/dev/$dev" "$dir" ;;
-        *) mount -t "$type" "/dev/$dev" "$dir" ;;
+        ntfs) mount -t ntfs3 -o "$safe,uid=$u,gid=$g,umask=022" "/dev/$dev" "$dir" ;;
+        *) mount -t "$type" -o "$safe" "/dev/$dev" "$dir" ;;
     esac
     if [ $? = 0 ]; then
         echo "$dir" > "$STATE/$dev"

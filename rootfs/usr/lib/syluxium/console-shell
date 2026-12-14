@@ -1,16 +1,45 @@
 #!/bin/bash
-# The console's root login shell (restarted by init whenever it exits), with
-# the environment Syluxium's own kernel gave it.
+# The text consoles (init restarts this whenever it exits).
+# An installed system asks for a user name and password here: a root shell
+# without one would let anyone at the keyboard take over the computer while
+# the desktop is locked or logged out (Ctrl+Alt+F2, or tty1 after the login
+# screen stops). The first console still starts the desktop (boot option
+# "desktop") or the recovery menu (boot entry "Recovery") once per boot.
+# The live system (its user has no password anyway) and test boots
+# (serialmirror) keep the root shell Syluxium's own kernel gave.
 export HOME=/root USER=root LOGNAME=root SHELL=/bin/bash TERM=linux TZ=UTC
 export PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
 cd /root 2>/dev/null || cd /
+cmdline=$(cat /proc/cmdline 2>/dev/null)
+has() { case " $cmdline " in *" $1 "*) return 0 ;; esac; return 1; }
 # Test boots (serialmirror): everything the shell prints also goes to the
 # serial port, where QEMU tests read it (Syluxium's own kernel mirrored the
 # console there itself).
-if grep -qw serialmirror /proc/cmdline 2>/dev/null && [ -w /dev/ttyS0 ]; then
+if has serialmirror && [ -w /dev/ttyS0 ]; then
     exec > >(tee -a /dev/ttyS0) 2>&1
     [ -r /etc/motd ] && cat /etc/motd
     exec -a -bash /bin/bash -i
 fi
-[ -r /etc/motd ] && cat /etc/motd
-exec -a -bash /bin/bash
+live=
+has root=LABEL=SYLUXLIVE && live=1
+case "$(awk '$2 == "/" {t = $3} END {print t}' /proc/mounts)" in rootfs|ramfs|tmpfs) live=1 ;; esac
+if [ -n "$live" ] || [ ! -x /sbin/agetty ]; then
+    [ -r /etc/motd ] && cat /etc/motd
+    exec -a -bash /bin/bash
+fi
+# Installed system: the first console's once-per-boot jobs, as root (what
+# root's login profile did: /etc/profile.d/zz-recovery.sh, zz-desktop.sh).
+if [ "$(tty 2>/dev/null)" = /dev/tty1 ]; then
+    if has recovery && [ ! -e /run/recovery-started ] && [ -x /usr/local/sbin/syluxium-recovery ]; then
+        : > /run/recovery-started
+        /usr/local/sbin/syluxium-recovery
+    elif has desktop && [ ! -e /run/desktop-started ] && [ -x /usr/local/bin/startdesktop ]; then
+        : > /run/desktop-started
+        echo "Starting the login screen..."
+        /usr/local/bin/startdesktop
+    fi
+fi
+# Then (or on any other console) a login prompt.
+t=$(tty 2>/dev/null)
+case "$t" in /dev/tty*) exec /sbin/agetty --noclear "${t#/dev/}" linux ;; esac
+exec /sbin/agetty --noclear - linux

@@ -38,6 +38,28 @@
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/trinity/bin
 up() { cut -d' ' -f1 /proc/uptime; }
 
+# A file from a user's folder, read as root: only a regular file that user
+# owns, never one a link (of the file or of a folder on the way) points to,
+# so a user can't have root copy /etc/shadow onto the stick.
+#   user_file FILE OWNER-UID [LAST-BYTES]
+user_file() {
+    python3 -c '
+import os, stat, sys
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+st = os.fstat(fd)
+if not stat.S_ISREG(st.st_mode) or st.st_uid != int(sys.argv[2]):
+    sys.exit(1)
+if len(sys.argv) > 3:
+    os.lseek(fd, max(0, st.st_size - int(sys.argv[3])), os.SEEK_SET)
+with os.fdopen(fd, "rb") as f:
+    while True:
+        b = f.read(65536)
+        if not b:
+            break
+        sys.stdout.buffer.write(b)
+' "$@" 2>/dev/null
+}
+
 # Mesa's debug output without the noise (config tables, missing drirc).
 mesa_filter() {
     grep -v -E "libEGL debug: +([0-9]+ +)?0x0|libEGL debug: (---|cho |sen )|No DRI config supports|Can't open configuration file|^$"
@@ -279,7 +301,9 @@ android_report() {
     echo; echo "-- container log"
     tail -60 /var/log/waydroid-container.log 2>&1
     for u in /home/*/.cache/syluxium-android.log; do
-        [ -f "$u" ] && { echo; echo "-- $u (last 80 lines)"; tail -80 "$u"; }
+        [ -f "$u" ] || continue
+        echo; echo "-- $u (last 80 lines)"
+        user_file "$u" "$(stat -c %u "${u%/.cache/*}")" 1048576 | tail -80
     done
     echo "== end at $(up) s"
 }
@@ -385,14 +409,15 @@ logs)
              /var/log/syluxium-install.log; do
         [ -f "$f" ] && sed -E 's/(psk|password|passphrase)=[^ ]*/\1=********/Ig' "$f" > "$L/$(basename "$f")" 2>/dev/null
     done
-    [ -d /run/syluxium-diag ] && cp /run/syluxium-diag/* "$L/" 2>/dev/null
+    # (everyone may write there: links are copied as links, never followed)
+    [ -d /run/syluxium-diag ] && cp -P /run/syluxium-diag/* "$L/" 2>/dev/null
     for h in /home/*/.xsession-errors; do
-        [ -f "$h" ] && cp "$h" "$L/xsession-errors-$(basename "$(dirname "$h")").txt" 2>/dev/null
+        [ -f "$h" ] && user_file "$h" "$(stat -c %u "$(dirname "$h")")" > "$L/xsession-errors-$(basename "$(dirname "$h")").txt"
     done
     # Wayland programs in the Xfce desktop (syluxium-wayland-host; its
     # summary is wayland-host.txt from /run/syluxium-diag)
     for h in /run/user/*/syluxium-wayland-host.log; do
-        [ -f "$h" ] && tail -c 262144 "$h" > "$L/wayland-host-$(basename "$(dirname "$h")").log" 2>/dev/null
+        [ -f "$h" ] && user_file "$h" "$(basename "$(dirname "$h")")" 262144 > "$L/wayland-host-$(basename "$(dirname "$h")").log"
     done
     # Android apps, when they have been set up
     [ -f /var/lib/waydroid/waydroid.cfg ] && android_report > "$L/android.txt" 2>&1

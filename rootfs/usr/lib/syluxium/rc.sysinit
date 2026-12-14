@@ -46,6 +46,18 @@ if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser > /dev/nul
         [ -f "$p" ] && apparmor_parser -r -q "$p" 2>/dev/null
     done
 fi
+# ---- firewall: nothing from outside gets in unless this computer asked
+# (/etc/syluxium/firewall.nft; boot option "nofirewall" leaves it off).
+# Before udev starts: its hot-plug rule brings adapters up and asks DHCP. ----
+if ! grep -qw nofirewall /proc/cmdline && command -v nft > /dev/null; then
+    nft -f /etc/syluxium/firewall.nft 2>> /var/log/syluxium-firewall.log
+    for f in /etc/syluxium/firewall.d/*.nft; do
+        [ -f "$f" ] && nft -f "$f" 2>> /var/log/syluxium-firewall.log
+    done
+fi
+# File owners and setuid bits from the packages' install scripts (the image
+# is packed as root): now, before any user can log in on a console.
+/usr/local/sbin/syluxium-early
 hostname -F /etc/hostname 2>/dev/null || hostname syluxium
 ip link set lo up 2>/dev/null
 
@@ -99,7 +111,9 @@ logs=$(readlink -f /dev/disk/by-label/SYLUXLOGS 2>/dev/null)
 [ -b "$logs" ] || logs=
 if [ -n "$logs" ]; then
     mkdir -p /boot/logs-stick
-    if mount -t vfat -o rw,noatime,flush "$logs" /boot/logs-stick; then
+    # (root's only: the logs show the whole system, and syluxium-diag copies
+    # files into it as root)
+    if mount -t vfat -o rw,noatime,flush,umask=0077 "$logs" /boot/logs-stick; then
         vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null | tr -d '/')
         product=$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr -d '/')
         board=$(cat /sys/class/dmi/id/board_name 2>/dev/null | tr -d '/')
@@ -159,7 +173,8 @@ else
 fi
 if [ -b "$esp" ]; then
     mkdir -p /boot/efi
-    mount -t vfat -o rw,noatime "$esp" /boot/efi 2>/dev/null
+    # (root's only, as on Debian: the boot loader's settings and kernels)
+    mount -t vfat -o rw,noatime,umask=0077 "$esp" /boot/efi 2>/dev/null
 fi
 
 # ---- live stick: the system partition (the last one) grows to fill the
@@ -182,14 +197,6 @@ if grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline && [ ! -e /var/lib/syluxium/liv
 fi
 
 step "network" "Starting the network"
-# ---- firewall: nothing from outside gets in unless this computer asked
-# (/etc/syluxium/firewall.nft; boot option "nofirewall" leaves it off) ----
-if ! grep -qw nofirewall /proc/cmdline && command -v nft > /dev/null; then
-    nft -f /etc/syluxium/firewall.nft 2>> /var/log/syluxium-firewall.log
-    for f in /etc/syluxium/firewall.d/*.nft; do
-        [ -f "$f" ] && nft -f "$f" 2>> /var/log/syluxium-firewall.log
-    done
-fi
 # ---- network: every adapter's settings (DHCP unless set otherwise) ----
 [ -e /etc/resolv.conf ] || ln -sf /run/resolv.conf /etc/resolv.conf
 # (udev's hot-plug rule may have run DHCP already: keep the DNS servers it
