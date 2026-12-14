@@ -33,11 +33,19 @@ mount -o remount,rw / 2>/dev/null
 [ -e /etc/mtab ] || ln -s /proc/mounts /etc/mtab
 mkdir -p /mnt /media /boot
 
-# Alt+SysRq+W/T (what a hung machine is doing) as on Syluxium's own kernel,
-# and the kernel log readable by the system apps (Computer Management's
-# events, the GPU report) without being root.
-echo 1 > /proc/sys/kernel/sysrq 2>/dev/null
-echo 0 > /proc/sys/kernel/dmesg_restrict 2>/dev/null
+# ---- hardening ----
+# Kernel settings: what packages ship, then Syluxium's own
+# (/etc/sysctl.d/90-syluxium-hardening.conf), as systemd-sysctl does elsewhere.
+for f in /usr/lib/sysctl.d/*.conf /etc/sysctl.d/*.conf; do
+    [ -f "$f" ] && sysctl -e -q -p "$f" 2>/dev/null
+done
+# AppArmor confines the printing services (they talk to the network) with
+# Debian's profiles; Android's container keeps its own settings.
+if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser > /dev/null; then
+    for p in /etc/apparmor.d/usr.sbin.cupsd /etc/apparmor.d/usr.sbin.cups-browsed; do
+        [ -f "$p" ] && apparmor_parser -r -q "$p" 2>/dev/null
+    done
+fi
 hostname -F /etc/hostname 2>/dev/null || hostname syluxium
 ip link set lo up 2>/dev/null
 
@@ -155,6 +163,14 @@ if [ -b "$esp" ]; then
 fi
 
 step "network" "Starting the network"
+# ---- firewall: nothing from outside gets in unless this computer asked
+# (/etc/syluxium/firewall.nft; boot option "nofirewall" leaves it off) ----
+if ! grep -qw nofirewall /proc/cmdline && command -v nft > /dev/null; then
+    nft -f /etc/syluxium/firewall.nft 2>> /var/log/syluxium-firewall.log
+    for f in /etc/syluxium/firewall.d/*.nft; do
+        [ -f "$f" ] && nft -f "$f" 2>> /var/log/syluxium-firewall.log
+    done
+fi
 # ---- network: every adapter's settings (DHCP unless set otherwise) ----
 [ -e /etc/resolv.conf ] || ln -sf /run/resolv.conf /etc/resolv.conf
 # (udev's hot-plug rule may have run DHCP already: keep the DNS servers it

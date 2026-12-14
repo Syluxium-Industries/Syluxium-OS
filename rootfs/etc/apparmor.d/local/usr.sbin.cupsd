@@ -1,0 +1,4 @@
+# Syluxium: its DNS servers are in /run/resolv.conf (Debian's profile expects
+# systemd's path), and libpaper's paper sizes in /etc/paperspecs.
+/run/resolv.conf r,
+/etc/paperspecs r,

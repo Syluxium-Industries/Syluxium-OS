@@ -1,0 +1,3 @@
+# Syluxium: its DNS servers are in /run/resolv.conf (Debian's profile expects
+# systemd's path).
+/run/resolv.conf r,

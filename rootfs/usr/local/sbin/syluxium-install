@@ -247,9 +247,13 @@ cp "$BOOT/vmlinuz" "$TARGET/boot/efi/boot/vmlinuz"
 cp "$BOOT/initrd.img" "$TARGET/boot/efi/boot/initrd.img"
 cp "$BOOT/limine-bios.sys" "$TARGET/boot/efi/boot/limine/"
 cp "$BOOT/splash.png" "$TARGET/boot/efi/boot/limine/" 2>/dev/null
+# Kernel hardening options on every entry (as on the live stick): slab caches
+# kept apart, memory zeroed when handed out, page and kernel-stack layout
+# randomized, no legacy vsyscall page, no debugfs.
+HARDEN="slab_nomerge init_on_alloc=1 page_alloc.shuffle=1 randomize_kstack_offset=on vsyscall=none debugfs=off"
 entry() { # title, extra kernel options
-    printf '\n/%s\n    protocol: linux\n    path: boot():/boot/vmlinuz\n    module_path: boot():/boot/initrd.img\n    cmdline: root=UUID=%s rw %s\n' \
-        "$1" "$UUID" "$2"
+    printf '\n/%s\n    protocol: linux\n    path: boot():/boot/vmlinuz\n    module_path: boot():/boot/initrd.img\n    cmdline: root=UUID=%s rw %s %s\n' \
+        "$1" "$UUID" "$HARDEN" "$2"
 }
 {
     cat <<CONF

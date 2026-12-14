@@ -1,0 +1,5 @@
+# Syluxium: commands run as administrator get their own terminal (a program
+# they start can't type into the user's terminal afterwards), and every
+# administrator command is written to /var/log/sudo.log.
+Defaults use_pty
+Defaults logfile=/var/log/sudo.log
