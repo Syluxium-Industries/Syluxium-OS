@@ -334,8 +334,22 @@ def main() -> None:
                          f"Architecture: {fields.get('Architecture', 'all')}"]
                 if fields.get("Multi-Arch"):
                     entry.append(f"Multi-Arch: {fields['Multi-Arch']}")
+                # (minus what a really installed package provides or names in
+                # Conflicts: systemd's placeholder providing systemd-sysusers
+                # broke systemd-standalone-sysusers, which conflicts with it)
                 if fields.get("Provides"):
-                    entry.append(f"Provides: {fields['Provides']}")
+                    taken = set()
+                    for real in order:
+                        rf = index["packages"].get(real, {})
+                        for key in ("Provides", "Conflicts"):
+                            for item in rf.get(key, "").split(","):
+                                item = item.strip().split(" ")[0].split(":")[0]
+                                if item:
+                                    taken.add(item)
+                    keep = [p.strip() for p in fields["Provides"].split(",")
+                            if p.strip() and p.strip().split(" ")[0] not in taken]
+                    if keep:
+                        entry.append(f"Provides: {', '.join(keep)}")
                 entry += [f"Version: {fields['Version']}",
                           "Description: left out of Syluxium (placeholder, held)"]
                 f.write("\n".join(entry) + "\n\n")
