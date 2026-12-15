@@ -1,8 +1,8 @@
-PRETTY_NAME="Syluxium 2.0.0 TechnoTrucker (beta)"
+PRETTY_NAME="Syluxium 3.0.0 Lorry"
 NAME="Syluxium"
-VERSION_ID="2.0.0"
-VERSION="2.0.0 (TechnoTrucker, beta)"
-VERSION_CODENAME=technotrucker
+VERSION_ID="3.0.0"
+VERSION="3.0.0 (Lorry)"
+VERSION_CODENAME=lorry
 ID=syluxium
 ID_LIKE=debian
 DEBIAN_CODENAME=trixie
