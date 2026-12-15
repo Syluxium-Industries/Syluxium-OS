@@ -2,7 +2,8 @@
 # Test aid: log in to the Xfce desktop, then show the Android parts as the
 # desktop user, for screenshots. Console lines start with "ANDTEST".
 #   android-ui-test apk FILE.apk   the .apk installer dialog for FILE
-#   android-ui-test store          Android's own home screen (the launcher's default)
+#   android-ui-test store          the Android Apps launcher (F-Droid as a window)
+#   android-ui-test full           Android's own home screen in one window
 #   android-ui-test menu           the Start menu (Android Apps folder)
 #   android-ui-test apkflow FILE.apk PACKAGE
 #                                  install an app from an .apk (as opening it does),
@@ -40,8 +41,13 @@ case "$1" in
 apk)
     cp "$2" /tmp/test-app.apk && chmod 644 /tmp/test-app.apk
     asuser syluxium-apk-install /tmp/test-app.apk ;;
+full)
+    # Android's own home screen in one window (the "Android (full screen)" entry)
+    asuser syluxium-android full-ui &
+    sleep 60
+    ;;
 store)
-    # Android's own home screen (the launcher's default)
+    # the Android Apps launcher: F-Droid as a window (installed the first time)
     asuser syluxium-android &
     sleep 60
     ;;
