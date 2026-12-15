@@ -171,6 +171,10 @@ DEBIAN_PKGS  += apparmor
 # syluxium-gpu-select loads it for the cards it supports (nvidia-detect's
 # list), nouveau for the others.
 DEBIAN_NONFREE_REPO := https://deb.debian.org/debian|$(DEBIAN_SUITE)|non-free
+# Debian's security fixes and stable updates go into the image too (newer
+# versions override the release's), so it ships patched.
+DEBIAN_SECURITY_REPO := https://security.debian.org/debian-security|$(DEBIAN_SUITE)-security|main,contrib,non-free,non-free-firmware
+DEBIAN_UPDATES_REPO  := https://deb.debian.org/debian|$(DEBIAN_SUITE)-updates|main,contrib,non-free,non-free-firmware
 NVIDIA_PKGS  := nvidia-driver-libs nvidia-vulkan-icd xserver-xorg-video-nvidia nvidia-vdpau-driver nvidia-vaapi-driver \
                 nvidia-smi nvidia-settings nvidia-kernel-support nvidia-detect libcuda1 libnvidia-encode1
 DEBIAN_PKGS  += $(NVIDIA_PKGS)
@@ -534,7 +538,7 @@ $(TESTS_DIR)/winbox32.exe: $(TESTS_DIR)/winhello32.exe
 
 $(DEBIAN_STAMP): tools/debian-fetch.py Makefile
 	@echo "  DEB   $(DEBIAN_PKGS) (+ dependencies, Debian $(DEBIAN_SUITE))"
-	@python3 tools/waydroid-index.py deps/debian $(DEBIAN_SUITE) && python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(DEBIAN_ROOT) --cache deps/debian --dpkg-db --divert /usr/lib/os-release=/usr/lib/os-release.debian --exclude $(DEBIAN_EXCLUDE) --repo "$(TRINITY_REPO)" --repo "$(DEBIAN_CONTRIB_REPO)" --repo "$(DEBIAN_NONFREE_REPO)" --repo "$(WAYDROID_REPO)" $(DEBIAN_PKGS) $(TRINITY_PKGS)
+	@python3 tools/waydroid-index.py deps/debian $(DEBIAN_SUITE) && python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(DEBIAN_ROOT) --cache deps/debian --dpkg-db --divert /usr/lib/os-release=/usr/lib/os-release.debian --exclude $(DEBIAN_EXCLUDE) --repo "$(TRINITY_REPO)" --repo "$(DEBIAN_CONTRIB_REPO)" --repo "$(DEBIAN_NONFREE_REPO)" --repo "$(DEBIAN_UPDATES_REPO)" --repo "$(DEBIAN_SECURITY_REPO)" --repo "$(WAYDROID_REPO)" $(DEBIAN_PKGS) $(TRINITY_PKGS)
 	@touch $@
 
 # Debian's install scripts, run once per package set (fake root, no sudo).
@@ -602,7 +606,7 @@ FIRMWARE_STAMP := $(FIRMWARE_ROOT)/.fetched
 
 $(FIRMWARE_STAMP): tools/debian-fetch.py Makefile
 	@echo "  DEB   $(FIRMWARE_PKGS) (firmware: keeping $(words $(FIRMWARE_FILES)) files)"
-	@python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(FIRMWARE_ROOT) --cache deps/debian --exclude $(DEBIAN_EXCLUDE) --repo "$(FIRMWARE_REPO)" $(FIRMWARE_PKGS)
+	@python3 tools/debian-fetch.py --suite $(DEBIAN_SUITE) --out $(FIRMWARE_ROOT) --cache deps/debian --exclude $(DEBIAN_EXCLUDE) --repo "$(FIRMWARE_REPO)" --repo "https://deb.debian.org/debian|$(DEBIAN_SUITE)-updates|non-free-firmware" --repo "https://security.debian.org/debian-security|$(DEBIAN_SUITE)-security|non-free-firmware" $(FIRMWARE_PKGS)
 	@touch $@
 
 $(DEBIAN_I386_STAMP): tools/debian-fetch.py Makefile
@@ -694,10 +698,10 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	  r, g, b = im.split(); open('$(ROOTFS)/usr/share/plymouth/themes/syluxium/logo.bgra', 'wb').write( \
 	  struct.pack('<II', *im.size) + Image.merge('RGBA', (b, g, r, Image.new('L', im.size, 255))).tobytes())"
 	@kver=$$(ls $(ROOTFS)/usr/lib/modules | head -1); [ -n "$$kver" ] || { echo "no kernel modules in the root file system"; exit 1; }; \
-	 { [ -d deps/nvidia/$$kver ] || tools/nvidia-modules.sh $$kver deps/nvidia/$$kver || \
+	 { ls deps/nvidia/$$kver/*.ko* > /dev/null 2>&1 || tools/nvidia-modules.sh $$kver deps/nvidia/$$kver || \
 	   echo "  warning: no NVIDIA modules for $$kver (tools/nvidia-modules.sh needs Docker); nouveau only"; } && \
 	 rm -rf $(ROOTFS)/usr/lib/modules/$$kver/updates/nvidia && \
-	 if [ -d deps/nvidia/$$kver ]; then mkdir -p $(ROOTFS)/usr/lib/modules/$$kver/updates/nvidia && \
+	 if ls deps/nvidia/$$kver/*.ko* > /dev/null 2>&1; then mkdir -p $(ROOTFS)/usr/lib/modules/$$kver/updates/nvidia && \
 	   cp deps/nvidia/$$kver/*.ko* $(ROOTFS)/usr/lib/modules/$$kver/updates/nvidia/; fi && \
 	 depmod -b $(ROOTFS) $$kver && \
 	 cp $(ROOTFS)/boot/vmlinuz-$$kver $(VMLINUZ) && \

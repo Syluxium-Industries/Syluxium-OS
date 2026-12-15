@@ -11,6 +11,8 @@ out=$2
 [ -n "$kver" ] && [ -n "$out" ] || { echo "usage: $0 <kernel version> <output dir>" >&2; exit 1; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
+# (no half-made folder left behind when the build can't run, e.g. no Docker)
+trap 'ls "$out"/*.ko* > /dev/null 2>&1 || rm -rf "$out"' EXIT
 docker run --rm -v "$out:/out" debian:trixie sh -ec "
     sed -i 's/^Components: main.*/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
     apt-get update -qq

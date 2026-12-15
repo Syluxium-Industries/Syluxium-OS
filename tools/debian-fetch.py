@@ -34,7 +34,7 @@ SKIP_PREFIXES = ("usr/share/doc/", "usr/share/man/", "usr/share/info/", "usr/sha
 
 
 def fetch(url: str, dest: str) -> None:
-    tmp = dest + ".part"
+    tmp = f"{dest}.{os.getpid()}.part"  # (parallel build jobs may fetch the same file)
     # Some mirrors (Trinity's) reject Python's default user agent.
     req = urllib.request.Request(url, headers={"User-Agent": "Syluxium-debian-fetch/1.0"})
     with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
@@ -50,6 +50,9 @@ def fetch(url: str, dest: str) -> None:
 KEYS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "keys")
 SIGNING_KEYS = (
     ("deb.debian.org/", ("debian-archive-trixie-stable.gpg", "debian-archive-trixie-automatic.gpg")),
+    # (Debian 13 security archive key, 5E04A1E3223A19A20706E20F9904613D4CCE68C6,
+    # as published on ftp-master.debian.org/keys.html)
+    ("security.debian.org/", ("debian-archive-trixie-security-automatic.gpg",)),
     ("trinitydesktop.org/", ("trinity-archive-keyring.gpg",)),
     ("repo.waydro.id", ("waydroid.gpg",)),
 )
@@ -96,11 +99,13 @@ def fetch_index(base: str, suite: str, rel_path: str, dest: str) -> None:
     want = release_hashes(base, suite).get(rel_path)
     if not want:
         sys.exit(f"{base} {suite}: {rel_path} is not listed in the signed InRelease")
-    fetch(f"{base}/dists/{suite}/{rel_path}", dest + ".unchecked")
-    if hashlib.sha256(open(dest + ".unchecked", "rb").read()).hexdigest() != want:
-        os.remove(dest + ".unchecked")
+    # (a name of its own per process: parallel build jobs may fetch the same index)
+    tmp = f"{dest}.{os.getpid()}.unchecked"
+    fetch(f"{base}/dists/{suite}/{rel_path}", tmp)
+    if hashlib.sha256(open(tmp, "rb").read()).hexdigest() != want:
+        os.remove(tmp)
         sys.exit(f"{base} {suite}: {rel_path} does not match the signed InRelease: refusing to use it")
-    os.replace(dest + ".unchecked", dest)
+    os.replace(tmp, dest)
 
 
 def parse_index(text: str, base: str, packages: dict, provides: dict) -> None:
@@ -137,11 +142,21 @@ def load_index(suite: str, cache: str, extra_repos: list) -> dict:
         base, rsuite, comps = spec.split("|")
         tag = re.sub(r"[^A-Za-z0-9]+", "-", base.split("//")[-1]).strip("-")[-40:]
         for comp in comps.split(","):
-            path = os.path.join(cache, f"Packages-{tag}-{rsuite}-{comp}-{ARCH}.gz")
-            if not os.path.exists(path):
+            gz = os.path.join(cache, f"Packages-{tag}-{rsuite}-{comp}-{ARCH}.gz")
+            xz = os.path.join(cache, f"Packages-{tag}-{rsuite}-{comp}-{ARCH}.xz")
+            if not os.path.exists(gz) and not os.path.exists(xz):
                 print(f"  fetching package index {base} {rsuite}/{comp}/{ARCH}", file=sys.stderr)
-                fetch_index(base, rsuite, f"{comp}/binary-{ARCH}/Packages.gz", path)
-            parse_index(gzip.open(path, "rt", encoding="utf-8").read(), base, packages, provides)
+                # (whichever compression the signed InRelease lists: some
+                # suites, such as trixie-updates, publish only .xz)
+                listed = release_hashes(base, rsuite)
+                if f"{comp}/binary-{ARCH}/Packages.gz" in listed:
+                    fetch_index(base, rsuite, f"{comp}/binary-{ARCH}/Packages.gz", gz)
+                else:
+                    fetch_index(base, rsuite, f"{comp}/binary-{ARCH}/Packages.xz", xz)
+            if os.path.exists(gz):
+                parse_index(gzip.open(gz, "rt", encoding="utf-8").read(), base, packages, provides)
+            else:
+                parse_index(lzma.open(xz, "rt", encoding="utf-8").read(), base, packages, provides)
     # A real package always wins over a "Provides:" of another one.
     for name in packages:
         provides.pop(name, None)
