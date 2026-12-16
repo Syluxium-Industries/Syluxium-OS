@@ -47,12 +47,12 @@ Highlights:
 |---|---|
 | **1. Boot picker** (UEFI): pick a system with the mouse or keyboard | **2. Login screen** |
 | ![Boot picker](docs/screenshots/1-boot-picker.png) | ![Login screen](docs/screenshots/4-login.png) |
-| **3. Desktop** (Dusk theme on Xfce) | **4. Installer**: installation type, next to Windows |
-| ![Desktop](docs/screenshots/5-desktop.png) | ![Installer](docs/screenshots/6-installer.png) |
-| **5. Start menu**: favourites, categories, search | **6. Terminal** in Dusk colours |
-| ![Start menu](docs/screenshots/7-start-menu.png) | ![Terminal](docs/screenshots/8-terminal.png) |
-| **7. Synaptic Package Manager**: Kali's tool groups next to every Debian package | **8. Software sources** in Synaptic: on and off, add a repository |
-| ![Synaptic](docs/screenshots/9-synaptic.png) | ![Synaptic repositories](docs/screenshots/10-synaptic-repositories.png) |
+| **3. Desktop** (Dusk theme on Xfce) | **4. Start menu**: favourites, categories, search |
+| ![Desktop](docs/screenshots/5-desktop.png) | ![Start menu](docs/screenshots/7-start-menu.png) |
+| **5. Terminal** in Dusk colours | **6. Synaptic Package Manager**: Kali's tool groups next to every Debian package |
+| ![Terminal](docs/screenshots/8-terminal.png) | ![Synaptic](docs/screenshots/9-synaptic.png) |
+| **7. Software sources** in Synaptic: on and off, add a repository | |
+| ![Synaptic repositories](docs/screenshots/10-synaptic-repositories.png) | |
 
 ## Made On Linux (Arch / CachyOS)
 
