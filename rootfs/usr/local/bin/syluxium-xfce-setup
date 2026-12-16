@@ -44,8 +44,8 @@ if [ ! -f "$DONE" ]; then
         chmod +x "$dst"
     done
 fi
-# "Install Syluxium" on the desktop of a live boot (the stick, or the
-# whole system in memory), every login; never on an installed system.
+# "Install Syluxium" on the desktop of a live boot (the stick), every
+# login; never on an installed system.
 if grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline || ! grep -q "root=" /proc/cmdline; then
     [ -f /usr/share/applications/syluxium-installer.desktop ] && [ ! -f "$DESK/syluxium-installer.desktop" ] &&
         cp /usr/share/applications/syluxium-installer.desktop "$DESK/" && chmod +x "$DESK/syluxium-installer.desktop"

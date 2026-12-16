@@ -3,7 +3,7 @@
 **A Linux-based operating system with its own desktop, apps and tools**, built on Debian and the
 Linux kernel, booted by [Limine](https://github.com/limine-bootloader/limine).
 
-> **Syluxium 3.0.0 "Lorry".** This is the new Linux-based Syluxium. It is tested in virtual machines; testing on
+> **Syluxium 3.0.1 "Lorry".** This is the new Linux-based Syluxium. It is tested in virtual machines; testing on
 > real hardware (desktop PCs with NVIDIA and AMD graphics) is ongoing.
 >
 > Looking for the original Syluxium with its **own kernel written from scratch**? It lives on as Syluxium 1.0.0 "SpaceTrucker", the
@@ -66,6 +66,7 @@ sudo pacman -S docker      # optional, builds NVIDIA's kernel modules (without i
 
 ```sh
 make image      # the bootable disk image build/syluxium.img
+make release    # the same image compressed for download: build/syluxium.img.xz
 tools/smoke-test.sh [bios|uefi] [seconds] [label]   # boot it headless in QEMU: serial log + screenshot
 ```
 
@@ -111,7 +112,7 @@ kernel/               Syluxium's own kernel: the experimental version (not part 
 
 Legend: ✅ done · 🟡 partly done · ⬜ to do
 
-- ✅ Boots on the Linux kernel: live USB stick, installed disks (BIOS and UEFI), in memory, safe mode
+- ✅ Boots on the Linux kernel: live USB stick, installed disks (BIOS and UEFI), safe mode
 - ✅ Dusk desktop on Xfce, login screen, boot picker, loading and shutdown screens
 - ✅ Installer: step-by-step, alongside Windows, real progress and "Show details"
 - ✅ Network (DHCP, Network Connections, Wi-Fi), sound, USB and input hot-plug

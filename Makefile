@@ -28,7 +28,7 @@ OBJDIR  := $(BUILD)/obj
 KERNEL  := $(BUILD)/syluxium.elf
 IMAGE   := $(BUILD)/syluxium.img
 PICKER  := $(BUILD)/picker.efi
-INITRAMFS := $(BUILD)/initramfs.cpio
+ROOTFS_DONE := $(BUILD)/rootfs.done
 # The Linux kernel (Debian's) and Syluxium's small initrd, made with the root file system.
 VMLINUZ := $(BUILD)/vmlinuz
 INITRD  := $(BUILD)/initrd.img
@@ -285,13 +285,19 @@ OBJS     := $(CXX_SRCS:%.cpp=$(OBJDIR)/%.cpp.o) $(ASM_SRCS:%.S=$(OBJDIR)/%.S.o) 
             $(UACPI_SRCS:%.c=$(OBJDIR)/%.c.o)
 DEPS     := $(OBJS:.o=.d)
 
-.PHONY: all kernel image initramfs rootdisk run run-uefi debug clean distclean deps
+.PHONY: all kernel image release initramfs rootdisk run run-uefi debug clean distclean deps
 
 all: image
 
 kernel: $(KERNEL)
 image: $(IMAGE)
-initramfs: $(INITRAMFS)
+# The download: the image compressed with xz, with its SHA-256.
+release: $(IMAGE).xz
+$(IMAGE).xz: $(IMAGE)
+	@echo "  XZ    $@"
+	@xz -T0 -9 -c $(IMAGE) > $@.tmp && mv $@.tmp $@
+	@cd $(BUILD) && sha256sum $(notdir $@) > $(notdir $@).sha256
+initramfs: $(ROOTFS_DONE)
 
 # ---------------------------------------------------------------------------
 # Dependencies (Limine bootloader binaries + protocol header)
@@ -619,7 +625,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -727,36 +733,32 @@ $(INITRAMFS): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accou
 	@ldconfig -r $(ROOTFS) -X 2>/dev/null || echo "  warning: ldconfig failed; /opt/trinity libraries may not be found"
 	@# Font indexes Debian's install scripts would have made (mkfontdir).
 	@python3 tools/mkfontdir.py $(ROOTFS)/usr/share/fonts/X11/misc $(ROOTFS)/usr/share/fonts/X11/100dpi $(ROOTFS)/usr/share/fonts/X11/75dpi > /dev/null
-	@echo "  CPIO  $@"
-	@# gzip: 670 MB -> ~250 MB to load from the boot medium; the kernel
-	@# decompresses and unpacks it in one stream.
-	@# (without the bundled Android images: in memory there's no room to unpack them)
-	@cd $(ROOTFS) && find . | grep -v '^\./usr/share/syluxium/android/' | LC_ALL=C sort | cpio -o -H newc --quiet --owner=0:0 | gzip -n -6 > ../initramfs.cpio
+	@rm -f $(BUILD)/initramfs.cpio
+	@touch $@
 
 # ---------------------------------------------------------------------------
 # Bootable MBR disk image, BIOS + UEFI boot, built without root (sfdisk,
 # mtools, mke2fs -d):
-#   1. FAT32 EFI system partition: picker, Limine, kernel, and the initramfs
-#      for the "whole system in memory" fallback entry
+#   1. FAT32 EFI system partition: picker, Limine, kernel and initrd
 #   2. SYLUXLOGS (FAT32): boot logs, one folder per boot
 #   3. SYLUXLIVE (ext4): the system itself. The default entries boot with
 #      root=LABEL=SYLUXLIVE: files are read from the stick when needed, so
 #      boots don't wait for the firmware to load ~600 MiB and RAM stays free.
 # ---------------------------------------------------------------------------
-$(VMLINUZ) $(INITRD): $(INITRAMFS)
+$(VMLINUZ) $(INITRD): $(ROOTFS_DONE)
 	@true
 
-$(IMAGE): $(VMLINUZ) $(INITRD) $(INITRAMFS) $(PICKER) limine.conf limine-splash.png $(LIMINE_DIR)/limine
+$(IMAGE): $(VMLINUZ) $(INITRD) $(ROOTFS_DONE) $(PICKER) limine.conf limine-splash.png $(LIMINE_DIR)/limine
 	@# Limine boots its default instead when a one-shot entry name is too long
 	@# (the picker names the entry): keep every title under 60 characters.
 	@awk '/^\// && length($$0) > 60 {print "limine.conf: entry title over 60 characters (Limine would boot the default instead): " $$0; bad=1} END {exit bad}' limine.conf
 	@echo "  IMG   $@"
-	@# Sized to fit: kernel + initramfs + 128 MiB headroom (a kernel update puts a
+	@# Sized to fit: kernel + initrd + 128 MiB headroom (a kernel update puts a
 	@# new kernel and initrd there and keeps the previous pair), at least 128 MiB.
 	@# Built as $@.tmp and renamed only on success, so a failed build never
 	@# leaves a broken image that make would consider up to date.
 	@set -e; tmp=$@.tmp; rm -f $$tmp; \
-	 mb=$$(( ($$(stat -c %s $(VMLINUZ)) + $$(stat -c %s $(INITRD)) + $$(stat -c %s $(INITRAMFS))) / 1048576 + 128 )); \
+	 mb=$$(( ($$(stat -c %s $(VMLINUZ)) + $$(stat -c %s $(INITRD))) / 1048576 + 128 )); \
 	 [ $$mb -lt 128 ] && mb=128; \
 	 dd if=/dev/zero of=$$tmp bs=1M count=$$mb status=none; \
 	 dd if=/dev/zero bs=1M count=40 status=none >> $$tmp; \
@@ -777,7 +779,6 @@ $(IMAGE): $(VMLINUZ) $(INITRD) $(INITRAMFS) $(PICKER) limine.conf limine-splash.
 	 mmd   -i $$tmp@@1M ::/EFI ::/EFI/BOOT ::/boot ::/boot/limine; \
 	 mcopy -i $$tmp@@1M $(VMLINUZ) ::/boot/vmlinuz; \
 	 mcopy -i $$tmp@@1M $(INITRD) ::/boot/initrd.img; \
-	 mcopy -i $$tmp@@1M $(INITRAMFS) ::/boot/initramfs.cpio; \
 	 mcopy -i $$tmp@@1M limine.conf $(LIMINE_DIR)/limine-bios.sys limine-splash.png ::/boot/limine; \
 	 mren  -i $$tmp@@1M ::/boot/limine/limine-splash.png ::/boot/limine/splash.png; \
 	 mcopy -i $$tmp@@1M $(PICKER) ::/EFI/BOOT/BOOTX64.EFI; \
@@ -792,7 +793,7 @@ $(IMAGE): $(VMLINUZ) $(INITRD) $(INITRAMFS) $(PICKER) limine.conf limine-splash.
 # labelled SYLUXROOT (boot it with root=LABEL=SYLUXROOT and no initramfs;
 # tools/smoke-test.sh does that with ROOTDISK=build/syluxium-root.img).
 ROOTDISK_IMG := $(BUILD)/syluxium-root.img
-rootdisk: $(INITRAMFS)
+rootdisk: $(ROOTFS_DONE)
 	@rm -f $(ROOTDISK_IMG).tmp
 	@truncate -s $$(( ($$(du -sm $(ROOTFS) | cut -f1) * 2 + 512) ))M $(ROOTDISK_IMG).tmp
 	@fakeroot mke2fs -q -t ext4 -b 4096 -L SYLUXROOT -d $(ROOTFS) $(ROOTDISK_IMG).tmp  # fakeroot: files owned by root, not the builder
