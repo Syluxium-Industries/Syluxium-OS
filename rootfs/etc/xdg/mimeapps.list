@@ -1,7 +1,7 @@
 # Syluxium's default programs for file types (for freedesktop.org programs;
 # the desktop's file manager goes by each program's InitialPreference).
-# Folders open in Files (Thunar), web pages in Firefox, text in the Code
-# Editor (Mousepad), documents in WordPad.
+# Folders open in Files (Thunar), web pages in Mimir, text in the Code
+# Editor (Mousepad), documents in WordPad, PDFs in Firefox.
 [Default Applications]
 application/vnd.debian.binary-package=syluxium-debinstaller.desktop
 application/x-debian-package=syluxium-debinstaller.desktop
@@ -12,9 +12,11 @@ application/x-iso9660-appimage=syluxium-appimage.desktop
 inode/directory=thunar.desktop
 x-scheme-handler/file=thunar.desktop
 x-scheme-handler/trash=thunar.desktop
-text/html=firefox-esr.desktop
-x-scheme-handler/http=firefox-esr.desktop
-x-scheme-handler/https=firefox-esr.desktop
+text/html=mimir.desktop
+application/xhtml+xml=mimir.desktop
+x-scheme-handler/http=mimir.desktop
+x-scheme-handler/https=mimir.desktop
+application/pdf=firefox-esr.desktop
 text/plain=org.xfce.mousepad.desktop
 text/x-csrc=org.xfce.mousepad.desktop
 text/x-c++src=org.xfce.mousepad.desktop

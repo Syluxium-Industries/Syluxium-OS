@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Icon=mimir
+Type=X-XFCE-Helper
+Name=Mimir
+StartupNotify=true
+X-XFCE-Binaries=mimir;
+X-XFCE-Category=WebBrowser
+X-XFCE-Commands=%B;
+X-XFCE-CommandsWithParameter=%B "%s";

@@ -1,0 +1,4 @@
+#!/bin/sh
+# User Accounts (Trinity's KUser): adds, removes and changes the computer's
+# accounts, so it runs as root after the administrator's password.
+exec syluxium-sudo --why "User Accounts changes the accounts on this computer." /opt/trinity/bin/kuser "$@"

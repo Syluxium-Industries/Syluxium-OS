@@ -4,9 +4,9 @@
 [super-user-command]
 super-user-command=sudo
 
-# Firefox is the web browser; Konqueror stays the file manager.
+# Mimir is the web browser; Konqueror stays the file manager.
 [General]
-BrowserApplication=firefox-esr
+BrowserApplication=mimir
 # Dusk colours: navy windows, indigo buttons, cyan selection, light text.
 background=27,33,72
 foreground=238,242,255

@@ -41,11 +41,11 @@ fi
 DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
 mkdir -p "$DESK"
 if [ ! -f "$DONE" ]; then
-    for app in syluxium-mydocuments syluxium-network syluxium-system firefox-esr dgpufg; do
+    for app in syluxium-mydocuments syluxium-network syluxium-system mimir dgpufg; do
         src=/usr/share/applications/$app.desktop
         [ -f "$src" ] || continue
         dst="$DESK/$app.desktop"
-        [ "$app" = firefox-esr ] && sed 's/^Name=.*/Name=Web/;/^Name\[/d' "$src" > "$dst" || cp "$src" "$dst"
+        [ "$app" = mimir ] && sed 's/^Name=.*/Name=Web/;/^Name\[/d' "$src" > "$dst" || cp "$src" "$dst"
         chmod +x "$dst"
     done
 fi

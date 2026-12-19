@@ -1,8 +1,8 @@
 #!/bin/sh
-# Start the graphical login screen (TDM), which starts the X server and,
-# after a login, the user's Trinity (TDE) session. Runs as root at boot.
+# Start the graphical login screen (LightDM), which starts the X server and,
+# after a login, the user's desktop session. Runs as root at boot.
 export PATH=/opt/trinity/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-mkdir -p /var/log /var/lib/tdm /tmp/.X11-unix /tmp/.ICE-unix /run/dbus /var/lib/dbus /run/user
+mkdir -p /var/log /var/lib/lightdm /tmp/.X11-unix /tmp/.ICE-unix /run/dbus /var/lib/dbus /run/user
 chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
 chmod 755 /run/user
 
@@ -108,4 +108,6 @@ fi
 if grep -qw shell /proc/cmdline; then
     exec syluxium-shell   # its autostart ends the splash once Wayfire has the screen
 fi
-exec tdm -nodaemon ${TDM_DEBUG:+-debug $TDM_DEBUG} -error /var/log/tdm.log > /var/log/tdm.out 2>&1
+mkdir -p /var/log/lightdm /var/cache/lightdm /run/lightdm
+chown lightdm:lightdm /var/lib/lightdm /var/cache/lightdm 2>/dev/null
+exec lightdm > /var/log/lightdm.out 2>&1

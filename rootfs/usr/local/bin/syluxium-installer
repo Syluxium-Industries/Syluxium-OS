@@ -42,7 +42,7 @@ CSS = b"""
 """
 
 SOFTWARE = [
-    ("Firefox web browser", "Browse the web.", "firefox-esr", True),
+    ("Firefox", "A second web browser (Mimir is the main one).", "firefox-esr", True),
     ("Windows programs (Wine)", "Run many Windows programs.", "wine wine64 libwine fonts-wine", True),
     ("E-mail and notes", "KMail and KNotes.", "kmail-trinity knotes-trinity", True),
     ("Media player", "Kaffeine plays music, videos and DVDs.", "kaffeine-trinity", True),

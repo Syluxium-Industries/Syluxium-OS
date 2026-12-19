@@ -65,7 +65,7 @@ def page(key):
         right.pack_start(label("System events (newest first)", bold=True), False, False, 4)
         right.pack_start(table(["Event"], lines), True, True, 0)
         b = Gtk.Button(label="Open Event Viewer")
-        b.connect("clicked", lambda *_: launch("ksystemlog"))
+        b.connect("clicked", lambda *_: launch("syluxium-eventviewer"))
         right.pack_start(b, False, False, 4)
     elif key == "services":
         right.pack_start(label("Services", bold=True), False, False, 4)
@@ -79,7 +79,7 @@ def page(key):
         right.pack_start(label("Local Users", bold=True), False, False, 4)
         right.pack_start(table(["Name", "Full name", "Home folder"], users), True, True, 0)
         b = Gtk.Button(label="Manage User Accounts...")
-        b.connect("clicked", lambda *_: launch("kuser"))
+        b.connect("clicked", lambda *_: launch("syluxium-user-accounts"))
         right.pack_start(b, False, False, 4)
     elif key == "devices":
         right.pack_start(DeviceTree(win), True, True, 0)

@@ -3,7 +3,8 @@
 # devices to Wayfire, which runs as the desktop user with the Dusk panel and
 # wallpaper (/etc/syluxium-shell/wayfire.ini). X11 programs run through
 # Xwayland. Started by the "Syluxium (new shell, preview)" boot entry.
-U=${1:-$(awk -F= '/^DefaultUser=/ {print $2}' /etc/trinity/tdm/tdmrc 2>/dev/null)}
+U=${1:-$(cat /etc/lightdm/lightdm.conf.d/*.conf 2>/dev/null | awk -F= '/^autologin-user=/ {print $2; exit}')}
+[ -n "$U" ] || U=$(awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ /^\/home\// {print $1; exit}' /etc/passwd)
 [ -n "$U" ] || U=syluxium
 UID_=$(id -u "$U") || exit 1
 RT=/run/user/$UID_

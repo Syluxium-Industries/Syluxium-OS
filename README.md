@@ -7,7 +7,7 @@ booted by [Limine](https://github.com/limine-bootloader/limine).
 > Syluxium is now Linux-based: 2.0.0 "TechnoTrucker" on the
 > [`main`](https://github.com/Syluxium-Industries/Syluxium-OS) branch.
 
-Syluxium runs **Linux applications out of the box**: Firefox, Wine, the Xfce desktop, CUPS, apt and the whole
+Syluxium runs **Linux applications out of the box**: the Mimir web browser, Firefox, Wine, the Xfce desktop, CUPS, apt and the whole
 Debian package archive, unmodified, on top of a kernel written from scratch. **Android apps** are arriving:
 Android boots in a Waydroid container on the Syluxium kernel and its apps open as desktop windows (early preview).
 
@@ -203,9 +203,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 **Desktop** (Syluxium's own *Dusk* look: deep navy, the logo's cyan, glass panels)
 - ✅ Desktop: Xfce on Xorg in the Dusk theme (original artwork): Dusk window frames with rounded
      corners, compositor transparency and shadows, glass taskbar (transparency adjustable) with the
-     hex-logo start menu, pinned apps, window list, tray and clock; Dusk login screen and splash;
-     keyboard shortcuts (Win, Win+E/R/D, Ctrl+Esc, Ctrl+Shift+Esc). Trinity stays available as
-     "Syluxium Classic" in the login screen
+     hex-logo start menu, pinned apps, window list, tray and clock; Dusk login screen (LightDM, with
+     Restart and Shut Down) and splash; keyboard shortcuts (Win, Win+E/R/D, Ctrl+Esc, Ctrl+Shift+Esc)
 - 🟡 Syluxium shell on native Wayland (Wayfire compositor: glass panel, blur with a GPU driver,
      X11 apps through Xwayland, started on demand, with the same theme, frames, taskbar icons
      and clipboard as Wayland apps; Android windows next): preview boot entries, rounded corners to do
@@ -231,8 +230,8 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
      and Disk Management with partitioning and formatting (GParted)
 - ✅ Accessories (GTK, in Dusk): Files (Thunar), Terminal (xfce4-terminal), Code Editor (Mousepad),
      WordPad (AbiWord: .rtf, .doc, .docx, .odt), Paint (Drawing), Calculator (galculator), Character
-     Map (gucharmap), Snipping Tool (xfce4-screenshooter), Notepad (Wine); Media Player (Kaffeine) and
-     E-mail (KMail) from the classic desktop for now; Dusk icons
+     Map (gucharmap), Snipping Tool (xfce4-screenshooter), Notepad (Wine), Media Player (Kaffeine),
+     E-mail (KMail); Dusk icons
 - ✅ Magnifier, On-Screen Keyboard (KMag, KVkbd)
 - 🟡 Networking UI: Wi-Fi chooser by the clock; Network Connections (every adapter's status, IPv4/IPv6
      addresses, gateway, DNS, MAC, link speed; DHCP or static address; enable/disable); firewall
@@ -241,7 +240,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
      avahi-daemon, cups-browsed adds IPP Everywhere printers to CUPS)
 - ⬜ Programming tools: IDE (editor, build, debugger front end)
 - ✅ Image Writer: .iso/.img to USB sticks and SD cards with a read-back check
-- ✅ Firefox (Debian firefox-esr) preinstalled and the default browser
+- ✅ Mimir preinstalled as the web browser; Firefox (Debian firefox-esr) as a second browser, for PDFs
 - ✅ Windows programs: double-click an .exe (Wine)
 - 🟡 Android apps (preview): Android (LineageOS via Waydroid) runs on the kernel's binder IPC and containers;
      apps open in their own desktop windows (Xfce and the Wayland shell) with Start-menu entries and icons;
@@ -275,5 +274,6 @@ Syluxium is free software, licensed under the **GNU General Public License, vers
 
 Third-party code keeps its own licence: the vendored Linux drivers in `kernel/linuxkpi/` (GPL-2.0,
 some dual-licensed GPL/BSD or ISC), [Limine](https://github.com/limine-bootloader/limine) (BSD-2-Clause),
-uACPI (MIT), and the Debian packages that make up the user space (each under its own licence, listed
+uACPI (MIT), [Mimir](https://github.com/Syluxium-Industries/Mimir-Browser) (MPL-2.0; its Chromium runtime's
+licences are in `/opt/mimir/CHROMIUM-CREDITS.html`), and the Debian packages that make up the user space (each under its own licence, listed
 in `/usr/share/doc/*/copyright` on the system).

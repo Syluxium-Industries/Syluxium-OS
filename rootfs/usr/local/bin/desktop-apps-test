@@ -1,0 +1,43 @@
+#!/bin/sh
+# Test aid: the login screen and the Trinity apps kept in the Xfce desktop --
+# log in, open E-mail, the media player, Magnifier, On-Screen Keyboard,
+# Event Viewer and User Accounts, log out, then shut down through the login
+# screen's Power menu path. Results go to the console ("APPSTEST ...").
+say() { echo "APPSTEST $*" > /dev/console; }
+startdesktop > /dev/null 2>&1 &
+export DISPLAY=:0 XAUTHORITY=/var/run/lightdm/root/:0
+for i in $(seq 1 120); do [ -S /tmp/.X11-unix/X0 ] && [ -f "$XAUTHORITY" ] && break; sleep 1; done
+for i in $(seq 1 60); do pidof lightdm-gtk-greeter > /dev/null && break; sleep 1; done
+sleep 8
+say "greeter power helper: $(pgrep -f syluxium-greeter-power > /dev/null && echo running || echo missing)"
+xdotool key Return
+for i in $(seq 1 120); do pidof xfce4-panel > /dev/null && break; sleep 1; done
+sleep 10
+say "desktop up; power helper after login: $(pgrep -f syluxium-greeter-power > /dev/null && echo running || echo stopped)"
+session=$(pidof xfce4-panel | cut -d' ' -f1)
+asuser() {
+    env -i $(tr '\0' '\n' < /proc/"$session"/environ | grep -v '[[:space:]]') \
+        python3 -c "import os, sys; os.setgroups([27, 1000]); os.setgid(1000); os.setuid(1000); os.execvp(sys.argv[1], sys.argv[1:])" "$@"
+}
+for app in kmail kaffeine kmag kvkbd; do
+    asuser /opt/trinity/bin/$app > /tmp/$app.log 2>&1 &
+    n=0; for i in $(seq 1 40); do n=$(xdotool search --pid $! 2>/dev/null | wc -l); [ "$n" -gt 0 ] && break; sleep 1; done
+    say "$app: pid $! windows $n alive $(kill -0 $! 2>/dev/null && echo yes || echo no)"
+done
+asuser syluxium-eventviewer > /tmp/ev.log 2>&1 &
+sleep 8
+say "eventviewer asks: $(for x in $(xdotool search --onlyvisible --name . 2>/dev/null); do xdotool getwindowname $x; done | grep -i -m1 'password\|administrator\|authent' || echo none)"
+say "shot 1"
+sleep 6
+pkill -f /opt/trinity/bin; pkill yad; sleep 2
+asuser xfce4-session-logout --logout
+for i in $(seq 1 60); do pidof xfce4-panel > /dev/null || break; sleep 1; done
+for i in $(seq 1 60); do pidof lightdm-gtk-greeter > /dev/null && break; sleep 1; done
+sleep 8
+say "after logout: greeter $(pidof lightdm-gtk-greeter > /dev/null && echo up || echo missing), power helper $(pgrep -f syluxium-greeter-power > /dev/null && echo running || echo missing)"
+say "user may stop: $(asuser dbus-send --system --print-reply --dest=org.freedesktop.ConsoleKit /org/freedesktop/ConsoleKit/Manager org.freedesktop.ConsoleKit.Manager.CanStop 2>&1 | tail -1 | tr -s ' ')"
+say "greeter may stop: $(su -s /bin/sh lightdm -c 'dbus-send --system --print-reply --dest=org.freedesktop.ConsoleKit /org/freedesktop/ConsoleKit/Manager org.freedesktop.ConsoleKit.Manager.CanStop' 2>&1 | tail -1 | tr -s ' ')"
+say "shot 2"
+sleep 6
+say "shutting down through the greeter's path"
+su -s /bin/sh lightdm -c 'dbus-send --system --print-reply --dest=org.freedesktop.ConsoleKit /org/freedesktop/ConsoleKit/Manager org.freedesktop.ConsoleKit.Manager.Stop' > /dev/null 2>&1

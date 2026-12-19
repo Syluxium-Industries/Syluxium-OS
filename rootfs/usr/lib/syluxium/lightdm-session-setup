@@ -1,0 +1,12 @@
+#!/bin/sh
+# LightDM, as root, before a desktop session starts (session-setup-script).
+# The user's runtime directory (XDG_RUNTIME_DIR), as logind would make it.
+if [ -n "$USER" ]; then
+    uid=$(id -u "$USER" 2>/dev/null)
+    if [ -n "$uid" ]; then
+        mkdir -p "/run/user/$uid" && chown "$USER:" "/run/user/$uid" && chmod 700 "/run/user/$uid"
+    fi
+fi
+# The login screen's Power stand-in is only for the login screen.
+pkill -f "^/usr/bin/python3 -I /usr/lib/syluxium/syluxium-greeter-power" 2>/dev/null
+exit 0

@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+# The login screen's Power button: LightDM's greeter shuts down and restarts
+# through ConsoleKit when there is no logind. Syluxium has neither, so this
+# answers the two calls the greeter makes (CanStop/Stop, CanRestart/Restart)
+# on the system bus, only to the login screen's own account (lightdm; see
+# /etc/dbus-1/system.d/syluxium-greeter-power.conf), and only while the login
+# screen is up (started and stopped by LightDM's setup scripts).
+import subprocess
+import dbus
+import dbus.service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+NAME = "org.freedesktop.ConsoleKit"
+IFACE = "org.freedesktop.ConsoleKit.Manager"
+
+
+class Manager(dbus.service.Object):
+    @dbus.service.method(IFACE, out_signature="b")
+    def CanStop(self):
+        return True
+
+    @dbus.service.method(IFACE, out_signature="b")
+    def CanRestart(self):
+        return True
+
+    @dbus.service.method(IFACE, in_signature="", out_signature="")
+    def Stop(self):
+        subprocess.Popen(["/usr/local/sbin/poweroff"])
+
+    @dbus.service.method(IFACE, in_signature="", out_signature="")
+    def Restart(self):
+        subprocess.Popen(["/usr/local/sbin/reboot"])
+
+    @dbus.service.method(IFACE, out_signature="s")
+    def CanSuspend(self):
+        return "na"
+
+    @dbus.service.method(IFACE, out_signature="s")
+    def CanHibernate(self):
+        return "na"
+
+
+DBusGMainLoop(set_as_default=True)
+bus = dbus.SystemBus()
+name = dbus.service.BusName(NAME, bus, do_not_queue=True)
+Manager(bus, "/org/freedesktop/ConsoleKit/Manager")
+GLib.MainLoop().run()

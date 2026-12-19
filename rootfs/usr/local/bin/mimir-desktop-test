@@ -1,0 +1,43 @@
+#!/bin/sh
+# Test aid: Mimir in the desktop session the way a user runs it -- start the
+# desktop, log in at the login screen, open Mimir with a local page and then
+# a web page. Results go to the console ("MIMIRTEST ..."); "MIMIRTEST shot N"
+# is the moment for a screenshot.
+#   mimir-desktop-test [url]
+say() { echo "MIMIRTEST $*" > /dev/console; }
+url=${1:-https://example.com/}
+startdesktop > /dev/null 2>&1 &
+export DISPLAY=:0 XAUTHORITY=/var/run/lightdm/root/:0
+for i in $(seq 1 120); do [ -S /tmp/.X11-unix/X0 ] && [ -f "$XAUTHORITY" ] && break; sleep 1; done
+for i in $(seq 1 60); do pidof lightdm-gtk-greeter > /dev/null && break; sleep 1; done
+sleep 8
+xdotool key Return    # log in (the live user has no password)
+for i in $(seq 1 120); do pidof xfce4-panel > /dev/null && break; sleep 1; done
+sleep 10
+say "desktop up"
+session=$(pidof xfce4-panel | cut -d' ' -f1)
+asuser() {
+    env -i $(tr '\0' '\n' < /proc/"$session"/environ | grep -v '[[:space:]]') \
+        python3 -c "import os, sys; os.setgroups([27, 1000]); os.setgid(1000); os.setuid(1000); os.execvp(sys.argv[1], sys.argv[1:])" "$@"
+}
+cat > /tmp/mimirtest.html <<'HTML'
+<html><head><title>Syluxium Mimir test</title></head><body style="font-family:sans-serif;background:#0b0f26;color:#fff">
+<h1>Mimir on Syluxium</h1><p id="n">0</p>
+<script>let n = 0; setInterval(() => { document.getElementById("n").textContent = ++n; }, 100);</script></body></html>
+HTML
+chmod 644 /tmp/mimirtest.html
+asuser mimir file:///tmp/mimirtest.html > /tmp/mimir.log 2>&1 &
+for i in $(seq 1 60); do w=$(xdotool search --name "Mimir" 2>/dev/null | head -1); [ -n "$w" ] && break; sleep 1; done
+say "window: ${w:-none} after ${i}s"
+sleep 20
+say "title: $(xdotool getwindowname "$w" 2>/dev/null)"
+say "processes: $(pgrep -c -f /opt/mimir) ($(pgrep -a -f /opt/mimir | sed 's/ .*--type=\([a-z-]*\).*/:\1/' | awk '{print $NF}' | sort | uniq -c | tr '\n' ' '))"
+say "shot 1"
+sleep 6
+asuser mimir "$url" >> /tmp/mimir.log 2>&1 &
+sleep 30
+say "titles: $(for x in $(xdotool search --name Mimir 2>/dev/null); do xdotool getwindowname $x; done | tr '\n' '|')"
+say "shot 2"
+sleep 6
+tail -40 /tmp/mimir.log | sed 's/^/MIMIRTEST log: /' > /dev/console
+say "done"

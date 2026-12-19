@@ -148,7 +148,14 @@ userdel -P "$TARGET" syluxium 2>/dev/null || true
 groupdel -P "$TARGET" syluxium 2>/dev/null || true
 useradd -P "$TARGET" -m -s /bin/bash -c "$FULLNAME" -G sudo,audio,video,input,plugdev,netdev,users "$USERNAME"
 echo "$USERNAME:$PASSWORD" | chpasswd -P "$TARGET"
-sed -i "s/^DefaultUser=.*/DefaultUser=$USERNAME/" "$TARGET/etc/trinity/tdm/tdmrc"
+# (the password hashes stay root's and the shadow group's, whatever mode the
+# live system's copy had)
+chown 0:42 "$TARGET/etc/shadow" "$TARGET/etc/gshadow" && chmod 640 "$TARGET/etc/shadow" "$TARGET/etc/gshadow"
+# The live system's user has no password, so its login screen takes empty
+# ones; the installed system's accounts all have one, and an account that
+# somehow lost its password must not be a free login (pam_unix without
+# nullok for the login screen).
+sed -i "s/^@include common-auth$/auth\t[success=1 default=ignore]\tpam_unix.so\nauth\trequisite\tpam_deny.so\nauth\trequired\tpam_permit.so/" "$TARGET/etc/pam.d/lightdm"
 
 step 6 "Setting the computer name"
 echo "$HOSTNAME_NEW" > "$TARGET/etc/hostname"
@@ -175,8 +182,7 @@ KBD
     printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT="%s"\n' "$layout" "$variant" > "$TARGET/etc/default/keyboard"
 fi
 if [ -n "$AUTOLOGIN" ]; then
-    sed -i "s/^#\?AutoLoginEnable=.*/AutoLoginEnable=true/; s/^#\?AutoLoginUser=.*/AutoLoginUser=$USERNAME/" \
-        "$TARGET/etc/trinity/tdm/tdmrc"
+    printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$USERNAME" > "$TARGET/etc/lightdm/lightdm.conf.d/60-autologin.conf"
 fi
 
 step 7 "Removing the software you left out"
@@ -190,7 +196,7 @@ if [ -n "$REMOVE" ]; then
     installed=$(chroot "$TARGET" dpkg-query -W -f '${binary:Package}\n' $REMOVE 2>/dev/null | tr '\n' ' ')
     # Never let a removal take the desktop with it: simulate first, and keep
     # everything if apt would also remove one of these.
-    protected=" kdesktop-trinity kicker-trinity twin-trinity tdm-trinity tdebase-trinity-bin tdelibs14-trinity xserver-xorg-core xinit python3 python3-gi apt dpkg bash sudo login passwd "
+    protected=" lightdm lightdm-gtk-greeter tdelibs14-trinity xserver-xorg-core xinit python3 python3-gi apt dpkg bash sudo login passwd "
     if [ -n "$installed" ]; then
         would=$(chroot "$TARGET" apt-get -s -q --no-download purge $installed 2>/dev/null | awk '$1 == "Purg" || $1 == "Remv" {print $2}')
         blocked=

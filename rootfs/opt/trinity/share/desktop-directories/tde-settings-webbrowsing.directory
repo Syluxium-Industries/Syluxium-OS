@@ -1,7 +1,0 @@
-[Desktop Entry]
-# Syluxium: plain Control Panel category name (TDE's own translations
-# dropped, they'd name the old category).
-Encoding=UTF-8
-Type=Directory
-Name=Internet Options
-Icon=konqueror
