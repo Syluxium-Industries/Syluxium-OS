@@ -134,12 +134,8 @@ DEBIAN_PKGS  += fuse3 libfuse2t64
 # Unprivileged sandboxes on user namespaces (bwrap: Flatpak, GNOME's thumbnailers, ...).
 DEBIAN_PKGS  += bubblewrap
 # Vulkan drivers (Mesa: lavapipe as the software fallback, RADV/ANV/NVK) and
-# vulkaninfo, for Vulkan programs such as dGPUFG.
+# vulkaninfo, for Vulkan programs.
 # (mesa-vulkan-drivers and vulkan-tools are in the GPU packages above.)
-# Pre-installed AppImages (not in the repository; skipped with a warning when
-# missing). dGPUFG: frame generation and upscaling. DGPUFG_APPIMAGE=<path> to
-# use another build.
-DGPUFG_APPIMAGE ?= $(lastword $(sort $(wildcard $(HOME)/CLionProjects/dGPUFG-Linux/build/dGPUFG-*-x86_64.AppImage)))
 # The web browser: Mimir, the official release package from GitHub checked
 # against its SHA-256, in /opt/mimir (tools/install-mimir.sh).
 MIMIR_VERSION ?= 1.8.0
@@ -598,7 +594,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(INITRAMFS): $(KERNEL) $(PICKER) $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/install-mimir.sh $(wildcard $(DGPUFG_APPIMAGE)) $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(SHELL_GLSYNC) $(SHELL_DECOR) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(INITRAMFS): $(KERNEL) $(PICKER) $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/install-mimir.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(SHELL_GLSYNC) $(SHELL_DECOR) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -627,7 +623,6 @@ $(INITRAMFS): $(KERNEL) $(PICKER) $(DEBIAN_CONFIGURED) tools/merge-accounts.py t
 	@# Wayland-only programs' menu entries through syluxium-wayland-run.
 	@python3 rootfs/usr/local/sbin/syluxium-wayland-apps --root $(ROOTFS) | sed 's/^/  WAYL  /'
 	@# Pre-installed AppImages (before the triggers: menu and icon caches include them).
-	@tools/install-appimage.sh $(ROOTFS) dgpufg "$(DGPUFG_APPIMAGE)"
 	@MIMIR_PACKAGE="$(MIMIR_PACKAGE)" MIMIR_SHA256="$(MIMIR_SHA256)" tools/install-mimir.sh $(ROOTFS) $(MIMIR_VERSION) deps/mimir
 	@# Mimir is the web browser programs open (Debian's alternatives).
 	@ln -sf /usr/bin/mimir $(ROOTFS)/etc/alternatives/x-www-browser

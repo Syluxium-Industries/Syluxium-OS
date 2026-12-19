@@ -193,7 +193,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 - ✅ ELF loader, dynamic linking, Debian userland running unmodified
 - ✅ AppImages: FUSE in the kernel (/dev/fuse, Linux's protocol; fusermount3 and libfuse 2/3 unmodified),
      double-click in Files runs them (offers to make a download executable), unpacked run when FUSE
-     isn't usable; pre-installed AppImages (`DGPUFG_APPIMAGE`, tools/install-appimage.sh) get a menu
+     isn't usable; pre-installed AppImages (tools/install-appimage.sh) get a menu
      entry and icon, and AppImages in ~/Applications (or added when first opened) join the Start menu
 - 🟡 Sandboxes: unprivileged user namespaces (uid/gid maps, own mount/PID/UTS/IPC namespaces) for
      bubblewrap and Electron/Chromium's sandbox; seccomp filters and network namespaces are accepted
