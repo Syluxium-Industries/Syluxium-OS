@@ -3,8 +3,8 @@
 **A from-scratch x86_64 operating system** written in C, C++20 and Python: its own monolithic kernel,
 booted by [Limine](https://github.com/limine-bootloader/limine).
 
-> **Syluxium 1.0.0 "SpaceTrucker" (experimental).** The original Syluxium with its own kernel. The main
-> Syluxium is now Linux-based: 2.0.0 "TechnoTrucker" on the
+> **Syluxium 1.1.0 "SpaceTrucker" (experimental).** The original Syluxium with its own kernel. The main
+> Syluxium is now Linux-based: 3.1.0 "Lorry" on the
 > [`main`](https://github.com/Syluxium-Industries/Syluxium-OS) branch.
 
 Syluxium runs **Linux applications out of the box**: the Mimir web browser, Firefox, Wine, the Xfce desktop, CUPS, apt and the whole

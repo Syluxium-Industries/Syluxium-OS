@@ -1,7 +1,7 @@
-PRETTY_NAME="Syluxium 1.0.0 SpaceTrucker (experimental)"
+PRETTY_NAME="Syluxium 1.1.0 SpaceTrucker (experimental)"
 NAME="Syluxium"
-VERSION_ID="1.0.0"
-VERSION="1.0.0 (SpaceTrucker, experimental)"
+VERSION_ID="1.1.0"
+VERSION="1.1.0 (SpaceTrucker, experimental)"
 VERSION_CODENAME=spacetrucker
 ID=syluxium
 ID_LIKE=debian
