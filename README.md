@@ -3,13 +3,13 @@
 **A Linux-based operating system with its own desktop, apps and tools**, built on Debian and the
 Linux kernel, booted by [Limine](https://github.com/limine-bootloader/limine).
 
-> **Syluxium 3.0.1 "Lorry".** This is the new Linux-based Syluxium.
+> **Syluxium 3.1.0 "Lorry".** This is the new Linux-based Syluxium.
 >
 > Looking for the original Syluxium with its **own kernel written from scratch**? It lives on as Syluxium 1.0.0 "SpaceTrucker", the
 > [`experimental`](https://github.com/Syluxium-Industries/Syluxium-OS/tree/experimental) branch, for
 > people interested in operating system development.
 
-Syluxium runs **Linux applications out of the box**: Firefox, Wine, CUPS, apt and the whole Debian
+Syluxium runs **Linux applications out of the box**: Wine, CUPS, apt and the whole Debian
 package archive. **Android apps** open as desktop windows (Waydroid), and **Windows programs** run
 through Wine.
 
@@ -33,6 +33,8 @@ Highlights:
 - **Ready to use**: a step-by-step installer (alongside Windows too, BIOS and UEFI), Synaptic Package
   Manager (every Debian package, updates, software sources), Task Manager, Device Manager, Disk Management, recovery mode, and
   [LiquidFrames](https://liquidframes.syluxium.com) (frame generation for games) preinstalled.
+- **Mimir** as the web browser: [Mimir](https://mimir.syluxium.com), Syluxium Industries' open-source
+  browser, opens web links by default; Firefox is included as a second browser (and opens PDFs).
 - **Hardened**: a firewall that refuses unrequested incoming connections, hardened kernel settings and
   boot options, rarely used kernel modules blocked, the printing services confined by AppArmor, and an
   audit log of administrator commands. Kernel security updates install through Synaptic and start at
@@ -118,7 +120,6 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 - ✅ Android apps (Waydroid): included (no download), desktop windows, F-Droid, .apk install
 - ✅ Windows programs (Wine), Synaptic Package Manager, Kali's security tools, Recovery
 - ✅ GPU drivers: AMD (amdgpu, video decoding), Intel, NVIDIA's own driver (550) or nouveau, chosen per card
-- 🟡 Real-hardware testing: NVIDIA and AMD desktops in progress
 - ⬜ Steam with Proton out of the box (NVIDIA's 32-bit libraries)
 - ✅ Diagnostics (hardware and GPU reports, Device Manager) on the Linux kernel
 
@@ -129,6 +130,8 @@ Syluxium is free software, licensed under the **GNU General Public License, vers
 
 Third-party code keeps its own licence: the Linux kernel and the Debian packages that make up the
 system (each under its own licence, listed in `/usr/share/doc/*/copyright` on the system),
-[Limine](https://github.com/limine-bootloader/limine) (BSD-2-Clause), and in the experimental kernel
+[Limine](https://github.com/limine-bootloader/limine) (BSD-2-Clause),
+[Mimir](https://github.com/Syluxium-Industries/Mimir-Browser) (MPL-2.0; its Chromium runtime's licences
+are in `/opt/mimir/CHROMIUM-CREDITS.html`), and in the experimental kernel
 `kernel/` the vendored Linux drivers (`kernel/linuxkpi/`: GPL-2.0, some dual-licensed GPL/BSD or ISC)
 and uACPI (MIT).

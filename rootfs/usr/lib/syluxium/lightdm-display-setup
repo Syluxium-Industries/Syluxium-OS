@@ -1,0 +1,11 @@
+#!/bin/sh
+# LightDM, as root, before the login screen appears (display-setup-script).
+# The boot splash stayed on screen while X started; the login screen takes
+# over from here, on the loading screen's dusk colour.
+xsetroot -solid '#0b0f26' 2>/dev/null
+# The greeter's Power button (LightDM asks ConsoleKit, which Syluxium
+# doesn't have): a small stand-in for shut down / restart, answering the
+# login screen only, while it is up (lightdm-session-setup stops it).
+pgrep -f "^/usr/bin/python3 -I /usr/lib/syluxium/syluxium-greeter-power" > /dev/null 2>&1 ||
+    /usr/lib/syluxium/syluxium-greeter-power > /var/log/syluxium-greeter-power.log 2>&1 &
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Event Viewer (Trinity's KSystemlog): the system's logs are root's only, so
+# it runs as root after the administrator's password.
+exec syluxium-sudo --why "Event Viewer reads the system's logs, which only administrators may see." /opt/trinity/bin/ksystemlog "$@"

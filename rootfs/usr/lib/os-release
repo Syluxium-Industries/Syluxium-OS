@@ -1,7 +1,7 @@
-PRETTY_NAME="Syluxium 3.0.1 Lorry"
+PRETTY_NAME="Syluxium 3.1.0 Lorry"
 NAME="Syluxium"
-VERSION_ID="3.0.1"
-VERSION="3.0.1 (Lorry)"
+VERSION_ID="3.1.0"
+VERSION="3.1.0 (Lorry)"
 VERSION_CODENAME=lorry
 ID=syluxium
 ID_LIKE=debian

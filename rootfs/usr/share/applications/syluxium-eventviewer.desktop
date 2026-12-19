@@ -3,6 +3,6 @@ Type=Application
 Name=Event Viewer
 GenericName=Event Viewer
 Comment=Read the system's event logs
-Exec=ksystemlog
+Exec=syluxium-eventviewer
 Icon=ksystemlog
 Categories=Qt;TDE;System;

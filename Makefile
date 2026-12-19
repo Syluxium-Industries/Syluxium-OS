@@ -69,12 +69,13 @@ WIN_PROGS     := $(TESTS_DIR)/winhello64.exe $(TESTS_DIR)/winhello32.exe $(TESTS
 
 # Official Debian packages (and their dependencies) that make up the userland.
 DEBIAN_SUITE := trixie
-# Trinity Desktop Environment (phase 9): Trinity's own Debian repository.
+# Trinity apps kept in the Xfce desktop (Trinity's own Debian repository):
+# E-mail (KMail), the media player (Kaffeine), Magnifier, On-Screen Keyboard,
+# Event Viewer and User Accounts. Trinity's desktop itself (login screen,
+# panel, window manager, the "Classic" session) is not part of Syluxium.
 TRINITY_REPO := https://mirror.ppa.trinitydesktop.org/trinity/deb/trinity-r14.1.x|trixie|main,deps
-TRINITY_PKGS := dbus tdebase-trinity-bin twin-trinity kicker-trinity kdesktop-trinity konsole-trinity tdm-trinity kuser-trinity tdepasswd-trinity tdesudo-trinity tdepowersave-trinity \
-                konqueror-trinity kcontrol-trinity ksmserver-trinity tdebase-data-trinity kmix-trinity kmail-trinity kaffeine-trinity \
-                tde-style-qtcurve-trinity twin-style-dekorator-trinity ksplash-trinity ksysguard-trinity \
-                kmag-trinity kvkbd-trinity ksystemlog-trinity kate-trinity tdeprint-trinity
+TRINITY_PKGS := dbus kmail-trinity kaffeine-trinity kmag-trinity kvkbd-trinity ksystemlog-trinity kuser-trinity \
+                tde-style-qtcurve-trinity
 DEBIAN_PKGS  := bash busybox hello ncurses-base pciutils pci.ids netbase alsa-utils xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-input-evdev xinit x11-xserver-utils x11-xkb-utils xterm twm xfonts-base sudo libpam-runtime libpam-modules login fdisk e2fsprogs dosfstools xdotool firefox-esr \
                 wine wine64 iw wpasupplicant wireless-regdb hostapd fonts-wine xcape gparted python3 python3-gi python3-gi-cairo fonts-inter xwayland libwlroots-0.18 gir1.2-gtk-3.0 librsvg2-common cups cups-bsd dpkg apt debconf libc-bin coreutils trinity-keyring ca-certificates \
                 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-utils
@@ -102,15 +103,16 @@ DEBIAN_PKGS  += b43-fwcutter
 # Accessories: WordPad (AbiWord, reads and writes .rtf/.doc/.odt), notify-send;
 # network printer discovery (mDNS: avahi-daemon, cups-browsed, .local names).
 DEBIAN_PKGS  += abiword libnotify-bin avahi-daemon avahi-utils cups-browsed libnss-mdns
-TRINITY_PKGS += kcalc-trinity kcharselect-trinity kolourpaint-trinity ksnapshot-trinity
-# Xfce session: core (the Dusk desktop; Trinity stays as the "Classic" session).
+# Xfce session: core (the Dusk desktop) and its login screen (LightDM with
+# its GTK greeter, in the Dusk look: /etc/lightdm).
+DEBIAN_PKGS  += lightdm lightdm-gtk-greeter
 DEBIAN_PKGS  += xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf thunar \
                 xfce4-whiskermenu-plugin volumeicon-alsa xfce4-power-manager \
                 xfce4-appfinder libxfce4ui-utils gvfs gvfs-daemons xdg-user-dirs
 # gio (the desktop's launchers are marked trusted with it: Xfce runs only
 # those) and exFAT's checker and formatter (Recovery, Disk Management).
 DEBIAN_PKGS  += libglib2.0-bin exfatprogs
-# Xfce session: applications (GTK replacements for the Trinity apps)
+# Xfce session: applications
 # Terminal, Calculator, Paint, Character Map, Snipping Tool, text editor
 # (~28 MB); yad: GTK dialogs for our shell scripts (zenity 4 would pull GTK 4
 # and libadwaita, ~42 MB); xdg-utils: xdg-open / xdg-mime.
@@ -146,6 +148,10 @@ DEBIAN_PKGS  += bubblewrap
 # release from GitHub checked against its SHA256SUMS (tools/fetch-liquidframes.sh;
 # skipped with a warning when it can't be fetched). Start menu entry only.
 LIQUIDFRAMES_VERSION ?= 0.2.0
+# The web browser: Mimir, the official release package from GitHub checked
+# against its SHA-256, in /opt/mimir (tools/install-mimir.sh).
+MIMIR_VERSION ?= 1.8.0
+# (MIMIR_PACKAGE=<tar.xz> MIMIR_SHA256=<sum>: a local build of that version instead)
 # Input method: fcitx5 (X11 programs through its GTK module and XIM, Wayland
 # programs through syluxium-wayland-host) with Pinyin (Chinese), Anthy
 # (Japanese) and Hangul (Korean) (~100 MB, most of it the dictionaries).
@@ -198,7 +204,10 @@ DEBIAN_I386_PKGS  := hello busybox bash
 # kept: Debian's SDL 2 links it, and without it no SDL 2 program, game or
 # emulator starts; ~3 MB with libsndfile.)
 WINE_EXCLUDE := libavcodec61,libavformat61,libavutil59,libgstreamer-plugins-base1.0-0,libgstreamer1.0-0,libgphoto2-6t64,libgphoto2-port12t64,libpcap0.8t64,libcapi20-3t64,ocl-icd-libopencl1
-DEBIAN_EXCLUDE := cpp,cpp-14,cpp-14-x86-64-linux-gnu,cpp-x86-64-linux-gnu,man-db,groff-base,systemd,initramfs-tools,xbase-clients,systemd-sysv,libpam-systemd,dbus-user-session,$(WINE_EXCLUDE),$(XFCE_APPS_EXCLUDE),$(NVIDIA_EXCLUDE)
+# kdesktop-trinity: Trinity's desktop (icons, wallpaper), which its file-access
+# plugins name as a dependency; the Xfce desktop has its own.
+TRINITY_EXCLUDE := kdesktop-trinity
+DEBIAN_EXCLUDE := cpp,cpp-14,cpp-14-x86-64-linux-gnu,cpp-x86-64-linux-gnu,man-db,groff-base,systemd,initramfs-tools,xbase-clients,systemd-sysv,libpam-systemd,dbus-user-session,$(WINE_EXCLUDE),$(XFCE_APPS_EXCLUDE),$(NVIDIA_EXCLUDE),$(TRINITY_EXCLUDE)
 DEBIAN_I386_EXCLUDE := base-files,debianutils,gawk,libmpfr6,libgmp10,libsigsegv2,readline-common,libreadline8t64
 DEBIAN_I386_PROGS := hello busybox bash
 DEBIAN_I386_ROOT  := $(BUILD)/rootfs-debian-i386
@@ -625,7 +634,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh tools/install-mimir.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -675,6 +684,11 @@ $(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-acc
 	@python3 rootfs/usr/local/sbin/syluxium-wayland-apps --root $(ROOTFS) | sed 's/^/  WAYL  /'
 	@# Pre-installed AppImages (before the triggers: menu and icon caches include them).
 	@tools/install-appimage.sh $(ROOTFS) liquidframes "$$(tools/fetch-liquidframes.sh $(LIQUIDFRAMES_VERSION) deps/liquidframes 2>/dev/null)"
+	@MIMIR_PACKAGE="$(MIMIR_PACKAGE)" MIMIR_SHA256="$(MIMIR_SHA256)" tools/install-mimir.sh $(ROOTFS) $(MIMIR_VERSION) deps/mimir
+	@# Mimir is the web browser programs open (Debian's alternatives).
+	@ln -sf /usr/bin/mimir $(ROOTFS)/etc/alternatives/x-www-browser
+	@ln -sf /usr/bin/mimir $(ROOTFS)/etc/alternatives/gnome-www-browser
+	@rm -f $(ROOTFS)/etc/alternatives/x-www-browser.1
 	@# What Debian's install scripts and triggers would build (MIME types, image loaders, schemas, icons).
 	@tools/run-triggers.sh $(ROOTFS)
 	@# /var/run and /var/lock point into /run, as on Debian (programs look for

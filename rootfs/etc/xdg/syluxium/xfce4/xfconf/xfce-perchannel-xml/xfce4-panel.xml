@@ -55,7 +55,7 @@
       <property name="show-command-profile" type="bool" value="false"/>
       <property name="recent-items-max" type="int" value="8"/>
       <property name="favorites" type="array">
-        <value type="string" value="firefox-esr.desktop"/>
+        <value type="string" value="mimir.desktop"/>
         <value type="string" value="thunar.desktop"/>
         <value type="string" value="synaptic.desktop"/>
         <value type="string" value="syluxium-personalize.desktop"/>
@@ -73,7 +73,7 @@
     </property>
     <property name="plugin-4" type="string" value="launcher">
       <property name="items" type="array">
-        <value type="string" value="firefox-esr.desktop"/>
+        <value type="string" value="mimir.desktop"/>
       </property>
     </property>
     <property name="plugin-5" type="string" value="tasklist">

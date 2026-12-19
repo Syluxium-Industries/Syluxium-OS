@@ -402,7 +402,7 @@ status)
     fi
     ;;
 logs)
-    for f in /var/log/Xorg.0.log /var/log/Xorg.0.log.old /var/log/tdm.log /var/log/tdm.out \
+    for f in /var/log/Xorg.0.log /var/log/Xorg.0.log.old /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /var/log/lightdm.out /var/log/syluxium-greeter-power.log \
              /var/log/bluetoothd.log /var/log/bluealsa.log \
              /var/log/syluxium-netconfig.log /var/log/syluxium-wifi.log /var/log/wpa_supplicant.log \
              /var/log/syluxium-dhcp.log /var/log/syluxium-chrony.log /var/log/syluxium-power.log \

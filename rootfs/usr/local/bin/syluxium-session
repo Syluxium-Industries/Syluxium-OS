@@ -2,7 +2,11 @@
 # The Syluxium desktop session: Xfce in the Dusk theme. Our defaults (theme,
 # window frames, taskbar, desktop) live in /etc/xdg/syluxium and come before
 # Xfce's own in XDG_CONFIG_DIRS; what the user changes is kept in
-# ~/.config/xfce4 as usual. Trinity remains as "Syluxium Classic".
+# ~/.config/xfce4 as usual.
+# The session's message bus (D-Bus) first: Xfce's settings (also those the
+# first-login setup below writes), notifications and file manager talk
+# through it, and the login screen doesn't start one.
+[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session -- "$0" "$@"
 export XDG_CONFIG_DIRS=/etc/xdg/syluxium:/etc/xdg
 export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=syluxium DESKTOP_SESSION=syluxium
 export XDG_MENU_PREFIX=xfce-
