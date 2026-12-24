@@ -125,7 +125,7 @@ Legend: ✅ done · 🟡 partly done · ⬜ to do
 - ✅ Android apps (Waydroid): included (no download), desktop windows, F-Droid, .apk install
 - ✅ Windows programs (Wine), Synaptic Package Manager, Kali's security tools, Recovery
 - ✅ GPU drivers: AMD (amdgpu, video decoding), Intel, NVIDIA's own driver (550) or nouveau, chosen per card
-- ⬜ Steam with Proton out of the box (NVIDIA's 32-bit libraries)
+- ✅ Steam: set up on its first start from the Start menu (32-bit graphics drivers, NVIDIA's included); games run through Proton
 - ✅ Diagnostics (hardware and GPU reports, Device Manager) on the Linux kernel
 
 ## License
