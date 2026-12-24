@@ -101,9 +101,45 @@ fi
 [[ -n ${QEMU_EXTRA:-} ]] && read -ra extra <<< "$QEMU_EXTRA" && args+=("${extra[@]}")
 [[ $MODE == uefi ]] && args+=(-drive "if=pflash,format=raw,readonly=on,file=$OVMF")
 
+# This run's QEMU (and only it: other runs may have their own) stops when the
+# script ends, however it ends: the monitor's "quit" first, then SIGTERM,
+# then SIGKILL. (Until it is waited for, an exited QEMU stays a zombie of
+# this script, so its PID can't have gone to another process.)
+QEMU_PID=
+# qemu_running: this run's QEMU is still running (not exited, not a zombie).
+qemu_running() {
+    local stat
+    [[ -n $QEMU_PID ]] && stat=$(cat "/proc/$QEMU_PID/stat" 2>/dev/null) || return 1
+    stat=${stat##*) }
+    [[ ${stat%% *} != Z ]]
+}
+stop_qemu() {
+    [[ -n $QEMU_PID ]] || return 0
+    trap '' INT TERM HUP   # (a second Ctrl+C doesn't cut the stop short)
+    local _
+    if qemu_running; then
+        python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect(sys.argv[1]); s.sendall(b"quit\n")' "$SOCK" 2>/dev/null || true
+        for _ in $(seq 10); do qemu_running || break; sleep 0.5; done
+    fi
+    if qemu_running; then
+        echo "smoke-test: QEMU didn't quit: stopping it (pid $QEMU_PID)" >&2
+        kill -TERM "$QEMU_PID" 2>/dev/null || true
+        for _ in $(seq 10); do qemu_running || break; sleep 0.5; done
+        if qemu_running; then kill -KILL "$QEMU_PID" 2>/dev/null || true; fi
+    fi
+    wait "$QEMU_PID" 2>/dev/null || true
+    QEMU_PID=
+    on_signals
+}
+# Ctrl+C, SIGTERM (e.g. from timeout) and a closed terminal end the script
+# through the EXIT trap.
+on_signals() { trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP; }
+trap 'stop_qemu' EXIT
+on_signals
+
 qemu-system-x86_64 "${args[@]}" &
 QEMU_PID=$!
-trap 'kill $QEMU_PID 2>/dev/null || true' EXIT
 
 # Wait for the shell prompt (or give up after <seconds>): with KVM the system
 # is usually ready long before the limit.
@@ -112,7 +148,7 @@ waited=0
 until grep -q "${READY:-root@syluxium}" "$LOG" 2>/dev/null; do
     sleep 0.5
     waited=$((waited + 1))
-    if (( waited >= SECONDS_TO_RUN * 2 )) || ! kill -0 $QEMU_PID 2>/dev/null; then
+    if (( waited >= SECONDS_TO_RUN * 2 )) || ! qemu_running; then
         break
     fi
 done
@@ -224,15 +260,15 @@ s.sendall(b"system_powerdown\n" if os.environ.get("POWERDOWN") else b"quit\n")
 time.sleep(0.5)
 EOF
 if [[ -n ${POWERDOWN:-} ]]; then
-    for _ in $(seq 80); do kill -0 $QEMU_PID 2>/dev/null || break; sleep 0.5; done
-    if kill -0 $QEMU_PID 2>/dev/null; then
+    for _ in $(seq 80); do qemu_running || break; sleep 0.5; done
+    if qemu_running; then
         echo "powerdown: the guest didn't power off within 40 s: QEMU stopped"
         kill $QEMU_PID 2>/dev/null
     else
         echo "powerdown: the guest powered off"
     fi
 fi
-wait $QEMU_PID 2>/dev/null || true
+stop_qemu
 
 python3 "$(dirname "$0")/ppm2png.py" "$PPM" "$OUT/screen-$MODE.png"
 rm -f "$PPM"
