@@ -2,4 +2,4 @@
 # repository. Plain HTTP: its mirrors send even HTTPS requests on to HTTP, which
 # apt refuses; apt checks every package against Trinity's keys (only those, for
 # this repository only).
-deb [signed-by=/usr/share/keyrings/trinity-archive-keyring.gpg] http://mirror.ppa.trinitydesktop.org/trinity/deb/trinity-r14.1.x trixie main deps
+deb [arch=amd64 signed-by=/usr/share/keyrings/trinity-archive-keyring.gpg] http://mirror.ppa.trinitydesktop.org/trinity/deb/trinity-r14.1.x trixie main deps

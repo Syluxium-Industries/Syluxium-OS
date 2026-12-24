@@ -190,7 +190,7 @@ def draw(name, p):
         p.rect(3, 4, 21, 16, 2)
         p.line((8, 20), (16, 20))
         p.line((12, 16), (12, 20))
-    elif name in ("applications-games",):
+    elif name in ("applications-games", "syluxium-games"):
         p.rect(2.5, 7, 21.5, 18, 4)
         p.line((7, 10.5), (7, 14.5))
         p.line((5, 12.5), (9, 12.5))
@@ -258,7 +258,7 @@ ICONS = {
     "org.xfce.thunar": CYAN, "thunar": CYAN, "system-file-manager": CYAN, "org.xfce.settings.manager": CYAN,
     # Start menu categories, settings pages, the Trinity programs' entries
     "applications-development": LAV, "applications-internet": CYAN, "preferences-desktop": CYAN,
-    "applications-other": CYAN, "applications-system": CYAN, "applications-games": PINK,
+    "applications-other": CYAN, "applications-system": CYAN, "applications-games": PINK, "syluxium-games": PINK,
     "applications-graphics": PINK, "applications-multimedia": GOLD, "applications-accessories": CYAN,
     "applications-utilities": CYAN, "preferences-system-time": CYAN, "preferences-desktop-display": CYAN,
     "video-display": CYAN, "preferences-desktop-theme": LAV, "utilities-system-monitor": CYAN,

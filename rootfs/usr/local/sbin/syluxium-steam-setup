@@ -1,0 +1,29 @@
+#!/bin/sh
+# As root (syluxium-steam asks for the password): what Steam needs that isn't
+# on the stick, through apt from Debian: 32-bit support (i386) and its graphics
+# stack (Mesa, Vulkan; NVIDIA's 32-bit libraries when NVIDIA's driver runs),
+# Steam's controller rules (steam-devices) and Debian's steam-installer.
+# A progress window while it works; the log is /var/log/syluxium-steam-setup.log.
+log=/var/log/syluxium-steam-setup.log
+status=$(mktemp)
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+packages="steam-installer steam-devices libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386"
+[ -e /sys/module/nvidia/version ] && packages="nvidia-driver-libs:i386 $packages"
+{
+    echo "== $(date)"
+    echo "# Adding 32-bit support..."
+    dpkg --add-architecture i386 >> "$log" 2>&1 || { echo 1 > "$status"; exit; }
+    echo "# Checking for software (this takes a minute)..."
+    apt-get update >> "$log" 2>&1 || { echo 2 > "$status"; exit; }
+    echo "# Downloading and installing Steam's parts (about 160 MB)..."
+    apt-get -y -o Dpkg::Options::=--force-confold install $packages >> "$log" 2>&1
+    echo $? > "$status"
+} 2>> "$log" | grep --line-buffered '^#' | yad --progress --pulsate --auto-close --no-buttons --center \
+    --width 460 --title "Setting up Steam" --window-icon=syluxium-games --text "Setting up Steam..." 2>/dev/null
+rc=$(cat "$status" 2>/dev/null); rm -f "$status"
+if [ "$rc" != 0 ]; then
+    yad --error --center --width 460 --title "Steam" --window-icon=syluxium-games --button="Close:0" \
+        --text "Steam could not be set up. Are you connected to the Internet?\n\nDetails: $log" 2>/dev/null
+    exit 1
+fi
+exit 0

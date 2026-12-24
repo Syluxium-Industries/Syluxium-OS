@@ -1,0 +1,14 @@
+[Desktop Entry]
+# Syluxium: shadows Debian's Steam entry (same name, earlier in the search
+# path) so there is one "Steam" in the Start menu before and after Steam's
+# parts are installed (syluxium-steam sets them up on the first start).
+Name=Steam
+Comment=Play games from Steam
+Exec=syluxium-steam %U
+Icon=syluxium-games
+Terminal=false
+Type=Application
+Categories=Game;
+MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;
+PrefersNonDefaultGPU=true
+X-KDE-RunOnDiscreteGpu=true

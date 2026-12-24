@@ -1,0 +1,14 @@
+#!/bin/sh
+# Steam from the Start menu. The first time, the parts Steam needs that aren't
+# on the stick are installed (32-bit graphics and libraries, NVIDIA's 32-bit
+# driver parts on NVIDIA computers, Debian's steam-installer: about 160 MB),
+# after asking; then Steam starts. After that it just starts. Steam itself
+# shows Valve's agreement the first time it runs.
+if [ -x /usr/games/steam ]; then
+    exec /usr/games/steam "$@"
+fi
+yad --title "Steam" --window-icon=syluxium-games --image=syluxium-games --center --width 460 \
+    --text "<b>Set up Steam?</b>\n\nSteam needs some extra parts first: 32-bit graphics drivers and libraries (about 160 MB to download, 650 MB on disk). After that, Steam downloads its own files and asks you to sign in.\n\nYou need an Internet connection." \
+    --button="Cancel:1" --button="Set Up Steam:0" || exit 0
+syluxium-sudo --why "Setting up Steam installs software for everyone on this computer." /usr/local/sbin/syluxium-steam-setup || exit 0
+[ -x /usr/games/steam ] && exec /usr/games/steam "$@"
