@@ -137,6 +137,15 @@ def collect():
     return pkgs
 
 
+# Systems from before 3.1.0 (no LightDM, no Mimir) must not take these
+# packages: they'd get 3.1's start-up scripts without what those start.
+GUARD = """if [ "$1" = install ] && [ ! -e /opt/mimir/mimir ]; then
+    echo "Syluxium's packages need Syluxium 3.1.0 or later. Install Syluxium 3.1 first." >&2
+    exit 1
+fi
+"""
+
+
 def scripts_for(pkg):
     diverts = sorted("/" + p for p, owner in DIVERT.items() if owner == pkg)
     overrides = sorted(p for p, owner in ETC_OVERRIDES.items() if owner == pkg)
@@ -154,7 +163,7 @@ divert() {{
         dpkg-divert --package "$DPKG_MAINTSCRIPT_PACKAGE" --divert "$to" $rename --add "$f" > /dev/null
     fi
 }}
-case "$1" in
+{GUARD if pkg == "syluxium-base" else ""}case "$1" in
     install|upgrade)
 {"".join(f"        divert {d}{chr(10)}" for d in diverts)}        ;;
 esac
