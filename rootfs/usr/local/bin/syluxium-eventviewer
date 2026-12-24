@@ -1,9 +1,545 @@
-#!/bin/sh
-# Event Viewer (Trinity's KSystemlog): the system's logs are root's only, so
-# it runs as root after the administrator's password.
-# As root it gets root's own runtime folder and ICE authority file: Trinity
-# keeps ICEauthority in XDG_RUNTIME_DIR, and lock files root left in the
-# user's /run/user/<uid> stopped the user's own Trinity programs (E-mail,
-# Media Player, Magnifier) from starting until the next boot.
-exec syluxium-sudo --why "Event Viewer reads the system's logs, which only administrators may see." \
-    sh -c 'mkdir -p -m 700 /run/user/0 && exec env XDG_RUNTIME_DIR=/run/user/0 ICEAUTHORITY=/root/.ICEauthority /opt/trinity/bin/ksystemlog "$@"' ksystemlog "$@"
+#!/usr/bin/python3
+"""Event Viewer: the system's logs (the kernel's messages and the files in
+/var/log), grouped by what they are about, with warnings and errors marked.
+
+    syluxium-eventviewer [--log-dir DIR]
+
+The logs are root's only, so it runs as root after the administrator's
+password (syluxium-sudo). --log-dir shows another folder's logs instead of
+/var/log (for checking a copied set of logs) and doesn't ask for it."""
+import collections
+import datetime
+import glob
+import gzip
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+TITLE = "Event Viewer"
+WHY = "Event Viewer reads the system's logs, which only administrators may see."
+ICON = "applications-system"
+MAX_LINES = 5000
+MAX_BYTES = 16 * 1024 * 1024  # never read more than this from the end of a file
+
+args = sys.argv[1:]
+log_dir = "/var/log"
+if len(args) >= 2 and args[0] == "--log-dir":
+    log_dir = os.path.abspath(args[1])
+elif os.geteuid() != 0:
+    os.execvp("syluxium-sudo", ["syluxium-sudo", "--why", WHY, os.path.abspath(__file__)] + args)
+
+if os.geteuid() == 0:
+    # Root's own runtime folder: GTK's settings and lock files written as
+    # root must not land in the user's /run/user/<uid>.
+    try:
+        os.makedirs("/run/user/0", mode=0o700, exist_ok=True)
+        os.environ["XDG_RUNTIME_DIR"] = "/run/user/0"
+    except OSError:
+        pass
+    os.environ.setdefault("NO_AT_BRIDGE", "1")
+
+sys.path.insert(0, "/usr/local/lib/syluxium/python")
+from syluxium_sys import *  # noqa: F401,F403,E402
+
+DMESG = "dmesg"
+
+# (title, icon, logs): a log is DMESG or a path under /var/log (a "*" in it
+# matches any name). Only the logs that exist are listed; a group without
+# any is left out.
+GROUPS = [
+    ("System messages", "computer", [DMESG, "syslog", "messages", "kern.log"]),
+    ("Display", "video-display", ["Xorg.0.log", "Xorg.0.log.old", "Xorg.1.log"]),
+    ("Login screen", "system-users", ["lightdm/lightdm.log", "lightdm/x-0.log", "lightdm/*greeter*.log",
+                                      "lightdm.out", "syluxium-greeter-power.log"]),
+    ("Network", "network", ["syluxium-wifi.log", "syluxium-dhcp.log", "syluxium-netconfig.log",
+                            "wpa_supplicant.log", "syluxium-firewall.log", "avahi-daemon.log"]),
+    ("Sound", "audio-card", ["bluealsa.log", "syluxium-bluetooth-audio.log"]),
+    ("Bluetooth", "bluetooth", ["bluetoothd.log", "syluxium-bluetooth.log", "bt-vhci.log"]),
+    ("Printing", "printer", ["cups/error_log", "cups/access_log", "cups/page_log", "cups-browsed.log"]),
+    ("Package installs", "system-software-install", ["apt/history.log", "apt/term.log", "dpkg.log"]),
+    ("Syluxium Update", "system-software-update", ["syluxium-update.log", "apt/history.log"]),
+    ("Steam setup", "applications-games", ["syluxium-steam-setup.log"]),
+    ("System services", "applications-system", ["dbus-system.log", "polkitd.log", "automount.log", "acpid.log",
+                                                "syluxium-power.log", "syluxium-chrony.log",
+                                                "syluxium-periodic.log"]),
+    ("Installation", "system-software-install", ["syluxium-install.log", "syluxium-grow.log"]),
+    ("Administrator actions", "dialog-password", ["sudo.log", "auth.log"]),
+    ("Android", "android", ["waydroid-container.log", "lxc/*.log"]),
+]
+ALL_FILES = "All files in /var/log"
+
+# Levels: 0 normal, 1 warning, 2 error.
+LEVEL_NAMES = {0: "", 1: "Warning", 2: "Error"}
+ERROR_RE = re.compile(r"\((EE)\)|\b(errors?|failed|failure|fatal|critical|panic|"
+                      r"segfault|oops|denied|cannot|can't|unable to|not found|refused|E:)(?=\W|$)", re.I)
+WARN_RE = re.compile(r"\((WW)\)|\b(warn|warning|warnings|deprecated|timeout|timed out|retrying|W:)(?=\W|$)", re.I)
+# Words that only look like problems ("0 errors", "no error", "error_log").
+NOT_ERROR_RE = re.compile(r"\b(no|0|without) (errors?|failures?|warnings?)\b|error_log|errors=remount", re.I)
+DMESG_LEVELS = {"emerg": 2, "alert": 2, "crit": 2, "err": 2, "warn": 1}
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Z0-9]")
+
+COLORS = {  # foreground, background: the Dusk colours, set on every row
+    0: ("#eef2ff", "#141a3a"),
+    1: ("#ffd479", "#2b2a3e"),
+    2: ("#ff9d9d", "#3a1e33"),
+}
+CSS = b"""
+#log-view, #log-view.view { background-color: #141a3a; color: #eef2ff; }
+#log-view.view:selected, #log-view.view:selected:focus { background-color: #6fe3f0; color: #141a3a; }
+#log-view header button { background-color: #1d2552; background-image: none; color: #eef2ff; }
+#log-summary { color: #b8c2e8; }
+"""
+
+
+class NotText(Exception):
+    pass
+
+
+def level_of(line):
+    if NOT_ERROR_RE.search(line):
+        cleaned = NOT_ERROR_RE.sub("", line)
+    else:
+        cleaned = line
+    if ERROR_RE.search(cleaned):
+        return 2
+    if WARN_RE.search(cleaned):
+        return 1
+    return 0
+
+
+def clean(text):
+    text = ANSI_RE.sub("", text)
+    if "\r" in text:  # progress bars (apt's term.log): the last state only
+        parts = [p for p in text.split("\r") if p.strip()]
+        text = parts[-1] if parts else ""
+    return "".join(c if c >= " " or c == "\t" else " " for c in text).expandtabs(8)
+
+
+def looks_binary(data):
+    sample = data[:65536]
+    if not sample:
+        return False
+    odd = sum(1 for b in sample if b < 32 and b not in (9, 10, 13, 27, 12, 8))
+    return odd > len(sample) * 0.05
+
+
+def tail_file(path):
+    """(last lines, file size, whether the beginning was left out)."""
+    if path.endswith(".gz"):
+        lines = collections.deque(maxlen=MAX_LINES + 1)
+        total = 0
+        with gzip.open(path, "rb") as f:
+            head = f.read(65536)
+            if looks_binary(head.replace(b"\0", b"")):
+                raise NotText()
+            f.seek(0)
+            for raw in f:
+                lines.append(raw)
+                total += len(raw)
+                if total > 8 * MAX_BYTES:
+                    break
+        data = b"".join(lines)
+        size = os.path.getsize(path)
+        cut = len(lines) > MAX_LINES or total > 8 * MAX_BYTES
+    else:
+        with open(path, "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            pos, chunks, newlines = size, [], 0
+            while pos > 0 and newlines <= MAX_LINES and size - pos < MAX_BYTES:
+                step = min(65536, pos)
+                pos -= step
+                f.seek(pos)
+                chunk = f.read(step)
+                chunks.insert(0, chunk)
+                newlines += chunk.count(b"\n")
+        data = b"".join(chunks)
+        cut = pos > 0
+    # (a log emptied while its program kept writing has a run of zero bytes
+    # where the old text was)
+    data = data.replace(b"\0", b"")
+    if looks_binary(data):
+        raise NotText()
+    text = data.decode("utf-8", errors="replace").splitlines()
+    if cut and text:
+        text = text[1:]  # (the first one is only part of a line)
+    if len(text) > MAX_LINES:
+        text, cut = text[-MAX_LINES:], True
+    return text, size, cut
+
+
+def read_dmesg():
+    """[(line, level)] of the kernel's messages, or a note why there are none."""
+    for cmd in (["dmesg", "-x", "-T"], ["dmesg", "-x"], ["dmesg"]):
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if p.returncode != 0:
+            if "not permitted" in p.stderr or "denied" in p.stderr:
+                return None, "Only administrators can read the kernel's messages."
+            continue
+        out = []
+        for line in p.stdout.splitlines()[-MAX_LINES:]:
+            m = re.match(r"^(\w+)\s*:(\w+)\s*: ?(.*)$", line) if "-x" in cmd else None
+            if m:
+                text = clean(m.group(3))
+                # (the kernel's own level; a problem word in an ordinary
+                # message makes it a warning)
+                lvl = DMESG_LEVELS.get(m.group(2), 0) or min(level_of(text), 1)
+                out.append((text, lvl))
+            else:
+                text = clean(line)
+                out.append((text, level_of(text)))
+        return out, ""
+    return None, "The kernel's messages could not be read."
+
+
+def invoking_user():
+    """(home folder, uid, gid) of the user who opened Event Viewer."""
+    uid = int(os.environ.get("SUDO_UID") or os.getuid())
+    gid = int(os.environ.get("SUDO_GID") or os.getgid())
+    try:
+        home = pwd.getpwuid(uid).pw_dir
+    except KeyError:
+        home = os.path.expanduser("~")
+    return home, uid, gid
+
+
+class EventViewer:
+    def __init__(self):
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.win = window(TITLE, 980, 620, ICON)
+        self.win.connect("key-press-event", self.on_key)
+        self.current = None  # (title, path or DMESG)
+
+        paned = Gtk.Paned()
+        paned.set_position(260)
+        self.win.add(paned)
+
+        # Left: the logs
+        self.nav_store = Gtk.TreeStore(str, str, str)  # icon, title, log (path or DMESG; "" for a group)
+        self.nav = Gtk.TreeView(model=self.nav_store, headers_visible=False)
+        col = Gtk.TreeViewColumn()
+        ic, tx = Gtk.CellRendererPixbuf(), Gtk.CellRendererText()
+        tx.set_property("ellipsize", Pango.EllipsizeMode.END)
+        col.pack_start(ic, False), col.pack_start(tx, True)
+        col.add_attribute(ic, "icon-name", 0), col.add_attribute(tx, "text", 1)
+        self.nav.append_column(col)
+        self.nav.get_selection().connect("changed", self.on_nav)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sw.add(self.nav)
+        sw.set_size_request(200, -1)
+        paned.pack1(sw, False, False)
+
+        # Right: the toolbar, the summary and the log's lines
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=8)
+        paned.pack2(right, True, False)
+        bar = Gtk.Box(spacing=6)
+        right.pack_start(bar, False, False, 0)
+        refresh = self.button("view-refresh", "Refresh", "Read the log again (F5)", lambda *_: self.load())
+        bar.pack_start(refresh, False, False, 0)
+        self.newest = Gtk.CheckButton(label="Newest first")
+        self.newest.set_active(True)
+        self.newest.connect("toggled", lambda *_: self.load())
+        bar.pack_start(self.newest, False, False, 4)
+        self.show = Gtk.ComboBoxText()
+        for key, text in (("all", "All events"), ("warn", "Warnings and errors"), ("err", "Errors only")):
+            self.show.append(key, text)
+        self.show.set_active_id("all")
+        self.show.connect("changed", lambda *_: self.refilter())
+        bar.pack_start(self.show, False, False, 0)
+        self.search = Gtk.SearchEntry(placeholder_text="Search this log (Ctrl+F)")
+        self.search.set_width_chars(24)
+        self.search.connect("search-changed", lambda *_: self.refilter())
+        bar.pack_start(self.search, True, True, 0)
+        bar.pack_end(self.button("document-save-as", "Save As...", "Save the lines shown to a text file",
+                                 lambda *_: self.save()), False, False, 0)
+        bar.pack_end(self.button("edit-copy", "Copy", "Copy the selected lines (or all lines shown)",
+                                 lambda *_: self.copy()), False, False, 0)
+
+        self.summary = Gtk.Label(xalign=0)
+        self.summary.set_name("log-summary")
+        self.summary.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        self.summary.set_selectable(True)
+        right.pack_start(self.summary, False, False, 0)
+
+        self.store = Gtk.ListStore(int, str, str)  # level, level name, line
+        self.filtered = self.store.filter_new()
+        self.filtered.set_visible_func(self.visible)
+        self.view = Gtk.TreeView(model=self.filtered)
+        self.view.set_name("log-view")
+        self.view.set_enable_search(False)
+        self.view.set_grid_lines(Gtk.TreeViewGridLines.NONE)
+        self.view.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
+        self.view.connect("key-press-event", self.on_view_key)
+        mono = Pango.FontDescription.from_string("DejaVu Sans Mono 9")
+        for title, idx, expand in (("Level", 1, False), ("Event", 2, True)):
+            r = Gtk.CellRendererText()
+            r.set_property("font-desc", mono)
+            r.set_property("ypad", 1)
+            c = Gtk.TreeViewColumn(title, r, text=idx)
+            c.set_cell_data_func(r, self.paint)
+            c.set_resizable(True)
+            c.set_expand(expand)
+            if idx == 1:
+                c.set_min_width(72)
+            self.view.append_column(c)
+        self.view_sw = Gtk.ScrolledWindow()
+        self.view_sw.set_shadow_type(Gtk.ShadowType.IN)
+        self.view_sw.add(self.view)
+        self.note = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
+        self.stack = Gtk.Stack()
+        self.stack.add_named(self.view_sw, "log")
+        self.stack.add_named(self.note, "note")
+        right.pack_start(self.stack, True, True, 0)
+
+        self.fill_nav()
+        self.win.show_all()
+        first = self.nav_store.get_iter_first()
+        if first is not None:
+            child = self.nav_store.iter_children(first)
+            self.nav.get_selection().select_iter(child or first)
+
+    @staticmethod
+    def button(icon, text, tip, cb):
+        b = Gtk.Button(label=text, tooltip_text=tip)
+        b.set_image(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+        b.set_always_show_image(True)
+        b.connect("clicked", cb)
+        return b
+
+    # ---- the list of logs ----
+    def existing(self, pattern):
+        """The files a GROUPS entry names (with their rotated ".1" copies)."""
+        if pattern == DMESG:
+            return [DMESG]
+        out = []
+        for path in sorted(glob.glob(os.path.join(log_dir, pattern))):
+            for p in (path, path + ".1"):
+                if os.path.isfile(p) and p not in out:
+                    out.append(p)
+        return out
+
+    def name_of(self, path):
+        if path == DMESG:
+            return "Kernel messages (dmesg)"
+        rel = os.path.relpath(path, log_dir)
+        if rel.endswith(".1"):
+            return rel[:-2] + " (previous)"
+        if rel.endswith(".old"):
+            return rel[:-4] + " (previous)"
+        return rel
+
+    def fill_nav(self):
+        self.nav_store.clear()
+        for title, icon, patterns in GROUPS:
+            logs = []
+            for pat in patterns:
+                logs += [p for p in self.existing(pat) if p not in logs]
+            if not logs:
+                continue
+            group = self.nav_store.append(None, [icon, title, ""])
+            for p in logs:
+                self.nav_store.append(group, ["text-x-generic", self.name_of(p), p])
+        everything = []
+        for dp, dirs, files in os.walk(log_dir, onerror=lambda e: None):
+            dirs.sort()
+            for f in sorted(files):
+                p = os.path.join(dp, f)
+                if os.path.isfile(p) and not os.path.islink(p):
+                    everything.append(p)
+            if len(everything) > 2000:
+                break
+        if everything:
+            group = self.nav_store.append(None, ["folder", ALL_FILES, ""])
+            for p in everything:
+                self.nav_store.append(group, ["text-x-generic", os.path.relpath(p, log_dir), p])
+        # Every group open but the long list of every file.
+        it = self.nav_store.get_iter_first()
+        while it is not None:
+            if self.nav_store[it][1] != ALL_FILES:
+                self.nav.expand_row(self.nav_store.get_path(it), False)
+            it = self.nav_store.iter_next(it)
+
+    def on_nav(self, sel):
+        model, it = sel.get_selected()
+        if it is None:
+            return
+        log = model[it][2]
+        if not log:  # a group: its first log
+            child = model.iter_children(it)
+            if child is not None:
+                self.nav.expand_row(model.get_path(it), False)
+                sel.select_iter(child)
+            return
+        parent = model.iter_parent(it)
+        self.current = (model[parent][1] if parent else "", model[it][1], log)
+        self.load()
+
+    # ---- reading a log ----
+    def show_note(self, text, summary=""):
+        self.store.clear()
+        self.note.set_text(text)
+        self.summary.set_text(summary)
+        self.stack.set_visible_child_name("note")
+
+    def load(self):
+        if not self.current:
+            return
+        group, name, log = self.current
+        self.win.set_title(f"{name} - {TITLE}")
+        win = self.win.get_window()
+        if win is not None:
+            win.set_cursor(Gdk.Cursor.new_from_name(win.get_display(), "wait"))
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+        try:
+            self.read(log, name)
+        finally:
+            if win is not None:
+                win.set_cursor(None)
+
+    def read(self, log, name):
+        if log == DMESG:
+            rows, why = read_dmesg()
+            if rows is None:
+                return self.show_note(why, name)
+            where, size, cut = "the kernel's message buffer", None, False
+        else:
+            try:
+                lines, size, cut = tail_file(log)
+            except NotText:
+                return self.show_note("This file isn't a text log (it holds binary records), so it can't be "
+                                      "shown here.", log)
+            except PermissionError:
+                return self.show_note("Only administrators can read this log.", log)
+            except OSError as e:
+                return self.show_note(f"This log can't be read: {e.strerror or e}.", log)
+            rows = [(t, level_of(t)) for t in (clean(x) for x in lines)]
+            where = log
+        if not rows:
+            return self.show_note("This log is empty.", where)
+        if self.newest.get_active():
+            rows = rows[::-1]
+        self.view.set_model(None)
+        self.store.clear()
+        for text, lvl in rows:
+            self.store.append([lvl, LEVEL_NAMES[lvl], text])
+        self.view.set_model(self.filtered)
+        self.stack.set_visible_child_name("log")
+        errors = sum(1 for _, lvl in rows if lvl == 2)
+        warnings = sum(1 for _, lvl in rows if lvl == 1)
+        parts = [where, f"{len(rows):,} lines" + (f" (the last {MAX_LINES:,})" if cut else "")]
+        if size is not None:
+            parts.append(human(size))
+            try:
+                mt = datetime.datetime.fromtimestamp(os.path.getmtime(log))
+                parts.append("changed " + mt.strftime("%b %d, %Y %I:%M %p").replace(" 0", " "))
+            except OSError:
+                pass
+        parts.append(f"{errors:,} error{'' if errors == 1 else 's'}, {warnings:,} warning{'' if warnings == 1 else 's'}")
+        self.summary.set_text("   ·   ".join(parts))
+        self.refilter()
+
+    # ---- showing it ----
+    def visible(self, model, it, _data):
+        lvl, text = model[it][0], model[it][2]
+        want = self.show.get_active_id()
+        if want == "warn" and lvl < 1 or want == "err" and lvl < 2:
+            return False
+        q = self.search.get_text().strip().lower()
+        return not q or q in text.lower()
+
+    def refilter(self):
+        # (then to the newest line: the top, or the bottom when oldest first)
+        self.filtered.refilter()
+        n = len(self.filtered)
+        if n:
+            path = Gtk.TreePath.new_first() if self.newest.get_active() else Gtk.TreePath.new_from_indices([n - 1])
+            self.view.scroll_to_cell(path, None, False, 0, 0)
+
+    def paint(self, col, cell, model, it, _data):
+        # Explicit colours on every row (the theme's alternating rows aren't
+        # used); a selected row keeps the selection's colours.
+        if self.view.get_selection().iter_is_selected(it):
+            cell.set_property("foreground-set", False)
+            cell.set_property("cell-background-set", False)
+            cell.set_property("weight", Pango.Weight.NORMAL)
+            return
+        fg, bg = COLORS[model[it][0]]
+        cell.set_property("foreground", fg)
+        cell.set_property("cell-background", bg)
+        cell.set_property("weight", Pango.Weight.BOLD if model[it][0] and col.get_title() == "Level"
+                          else Pango.Weight.NORMAL)
+
+    def shown_lines(self, selected_only=False):
+        if selected_only:
+            model, paths = self.view.get_selection().get_selected_rows()
+            if paths:
+                return [model[p][2] for p in paths]
+        return [row[2] for row in self.filtered]
+
+    # ---- sharing it ----
+    def copy(self):
+        lines = self.shown_lines(selected_only=True)
+        if not lines:
+            return
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cb.set_text("\n".join(lines) + "\n", -1)
+        cb.store()
+
+    def save(self):
+        lines = self.shown_lines()
+        if not lines or not self.current:
+            return
+        home, uid, gid = invoking_user()
+        base = os.path.basename(self.current[1].replace(" (previous)", "-previous").split(" (")[0])
+        base = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-") or "log"
+        d = Gtk.FileChooserDialog(title="Save Log As", transient_for=self.win, action=Gtk.FileChooserAction.SAVE)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        d.set_do_overwrite_confirmation(True)
+        if os.path.isdir(home):
+            d.set_current_folder(home)
+        d.set_current_name(f"{base}-{datetime.date.today().isoformat()}.txt")
+        r, path = d.run(), d.get_filename()
+        d.destroy()
+        if r != Gtk.ResponseType.OK or not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            if os.geteuid() == 0 and uid:  # the user's file, not root's
+                os.chown(path, uid, gid)
+        except OSError as e:
+            message(self.win, "The log could not be saved.", e.strerror or str(e), Gtk.MessageType.ERROR)
+
+    # ---- keys ----
+    def on_key(self, _w, ev):
+        ctrl = ev.state & Gdk.ModifierType.CONTROL_MASK
+        if ev.keyval == Gdk.KEY_F5 or ctrl and ev.keyval in (Gdk.KEY_r, Gdk.KEY_R):
+            self.load()
+            return True
+        if ctrl and ev.keyval in (Gdk.KEY_f, Gdk.KEY_F):
+            self.search.grab_focus()
+            return True
+        if ctrl and ev.keyval in (Gdk.KEY_s, Gdk.KEY_S):
+            self.save()
+            return True
+        return False
+
+    def on_view_key(self, _w, ev):
+        if ev.state & Gdk.ModifierType.CONTROL_MASK and ev.keyval in (Gdk.KEY_c, Gdk.KEY_C):
+            self.copy()
+            return True
+        return False
+
+
+EventViewer()
+Gtk.main()

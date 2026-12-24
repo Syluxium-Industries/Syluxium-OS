@@ -4,5 +4,5 @@ Name=Event Viewer
 GenericName=Event Viewer
 Comment=Read the system's event logs
 Exec=syluxium-eventviewer
-Icon=ksystemlog
-Categories=Qt;TDE;System;
+Icon=applications-system
+Categories=GTK;System;Monitor;
