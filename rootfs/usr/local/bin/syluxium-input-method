@@ -1,45 +1,115 @@
 #!/bin/sh
-# The session's input method (typing Chinese, Japanese and Korean, and
-# compose sequences): fcitx5, for X11 programs (its GTK module and XIM) and
-# for Wayland programs in the Xfce desktop (syluxium-wayland-host connects
-# it through input-method-v2). Started from autostart at login.
-# First login: a profile with the X keyboard layout, Pinyin, Anthy and
-# Hangul (Ctrl+Space switches between typing plain text and the last
-# input method; the taskbar icon lists them all), the Dusk look, no
-# online services (cloud pinyin sends what is typed to a server).
+# The session's input method (typing Chinese, Japanese and Korean): fcitx5,
+# for X11 programs (its GTK module and XIM) and for Wayland programs in the
+# Xfce desktop (syluxium-wayland-host connects it through input-method-v2).
+# Started from autostart at login, but only for users who type one of these
+# languages: fcitx5 and its taskbar icon stay away while the keyboard layout
+# is all there is (compose sequences work without it).
+# First login: a profile with the X keyboard layout, plus Pinyin, Anthy or
+# Hangul when the system's language or keyboard layout is Chinese, Japanese
+# or Korean. Settings > Input Methods (syluxium-input-method --settings)
+# turns them on and off; with any on, Ctrl+Space switches between typing
+# plain text and the last input method and the taskbar icon lists them all.
+#   syluxium-input-method                 start fcitx5 if an input method is on
+#   syluxium-input-method --settings      the Input Methods window
+#   syluxium-input-method --set [pinyin] [anthy] [hangul]   (none: all off)
 cfg=$HOME/.config/fcitx5
+chosen=$cfg/syluxium-chosen
 mkdir -p "$cfg/conf"
-if [ ! -f "$cfg/profile" ]; then
+
+keyboard() {
     q=$(setxkbmap -query 2>/dev/null)
     layout=$(echo "$q" | awk '/^layout:/ {print $2}' | cut -d, -f1)
     variant=$(echo "$q" | awk '/^variant:/ {print $2}' | cut -d, -f1)
-    kb=keyboard-${layout:-us}${variant:+-$variant}
-    cat > "$cfg/profile" <<EOF
-[Groups/0]
-Name=Default
-Default Layout=${layout:-us}${variant:+-$variant}
-DefaultIM=pinyin
+    echo "${layout:-us}${variant:+-$variant}"
+}
 
-[Groups/0/Items/0]
-Name=$kb
-Layout=
+# The input methods in the profile (its items other than keyboard layouts).
+current() {
+    [ -f "$cfg/profile" ] || return 0
+    sed -n 's/^Name=//p' "$cfg/profile" | grep -v -e '^keyboard-' -e '^Default$' | tr '\n' ' '
+}
 
-[Groups/0/Items/1]
-Name=pinyin
-Layout=
+write_profile() {
+    kb=$(keyboard)
+    layout=$(sed -n 's/^Default Layout=//p' "$cfg/profile" 2>/dev/null | head -1)
+    [ -n "$layout" ] || layout=$kb
+    {
+        echo "[Groups/0]"
+        echo "Name=Default"
+        echo "Default Layout=$layout"
+        echo "DefaultIM=${1:-keyboard-$layout}"
+        echo
+        echo "[Groups/0/Items/0]"
+        echo "Name=keyboard-$layout"
+        echo "Layout="
+        n=1
+        for im in "$@"; do
+            echo
+            echo "[Groups/0/Items/$n]"
+            echo "Name=$im"
+            echo "Layout="
+            n=$((n + 1))
+        done
+        echo
+        echo "[GroupOrder]"
+        echo "0=Default"
+    } > "$cfg/profile.new" && mv "$cfg/profile.new" "$cfg/profile"
+}
 
-[Groups/0/Items/2]
-Name=anthy
-Layout=
+# The input methods that go with the system's language and keyboard layout.
+for_language() {
+    lang=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+    kb=$(keyboard)
+    case "$lang:$kb" in zh*|*:cn*|*:tw*) printf 'pinyin ' ;; esac
+    case "$lang:$kb" in ja*|*:jp*) printf 'anthy ' ;; esac
+    case "$lang:$kb" in ko*|*:kr*) printf 'hangul ' ;; esac
+}
 
-[Groups/0/Items/3]
-Name=hangul
-Layout=
+running() { pgrep -u "$(id -u)" -x fcitx5 > /dev/null; }
 
-[GroupOrder]
-0=Default
-EOF
-fi
+stop() {
+    running || return 0
+    fcitx5-remote -e 2>/dev/null
+    for i in 1 2 3 4 5 6 7 8 9 10; do running || return 0; sleep 0.3; done
+    pkill -u "$(id -u)" -x fcitx5
+    sleep 0.5
+}
+
+start() {
+    [ -n "$(current)" ] || return 0
+    running && return 0
+    /usr/local/sbin/syluxium-diag mark "input method: fcitx5 starting" 2>/dev/null
+    fcitx5 -d --replace > /dev/null 2>&1
+}
+
+set_ims() {
+    stop
+    # (fcitx5 writes its profile when it quits: written after it is gone)
+    write_profile "$@"
+    touch "$chosen"
+    start
+}
+
+settings() {
+    on() { case " $(current) " in *" $1 "*) echo TRUE ;; *) echo FALSE ;; esac; }
+    out=$(yad --title "Input Methods" --window-icon input-keyboard --image input-keyboard --center \
+        --borders 14 --fixed --width 420 \
+        --text "Typing Chinese, Japanese or Korean. With one turned on, Ctrl+Space switches between it and plain typing, and the keyboard icon in the taskbar lists them all." \
+        --form --field "Chinese (Pinyin):CHK" "$(on pinyin)" --field "Japanese (Anthy):CHK" "$(on anthy)" \
+        --field "Korean (Hangul):CHK" "$(on hangul)" \
+        --button "Cancel:1" --button "OK:0" 2>/dev/null) || exit 0
+    ims=
+    i=0
+    for v in $(echo "$out" | tr '|' ' '); do
+        i=$((i + 1))
+        [ "$v" = TRUE ] || continue
+        case $i in 1) ims="$ims pinyin" ;; 2) ims="$ims anthy" ;; 3) ims="$ims hangul" ;; esac
+    done
+    # shellcheck disable=SC2086
+    set_ims $ims
+}
+
 [ -f "$cfg/config" ] || cat > "$cfg/config" <<'EOF'
 [Hotkey]
 EnumerateWithTriggerKeys=True
@@ -68,6 +138,18 @@ DarkTheme=dusk
 UseDarkTheme=False
 PerScreenDPI=True
 EOF
-pgrep -u "$(id -u)" -x fcitx5 > /dev/null && exit 0
-/usr/local/sbin/syluxium-diag mark "input method: fcitx5 starting" 2>/dev/null
-exec fcitx5 -d --replace > /dev/null 2>&1
+
+case "$1" in
+    --settings) settings; exit 0 ;;
+    --set) shift; set_ims "$@"; exit 0 ;;
+esac
+
+if [ ! -f "$cfg/profile" ]; then
+    # shellcheck disable=SC2046
+    write_profile $(for_language)
+elif [ ! -e "$chosen" ] && [ "$(current)" = "pinyin anthy hangul " ]; then
+    # Earlier Syluxium versions gave everyone all three (unless chosen here).
+    # shellcheck disable=SC2046
+    write_profile $(for_language)
+fi
+start

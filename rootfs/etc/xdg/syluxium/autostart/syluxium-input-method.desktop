@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Input Method
-Comment=Typing Chinese, Japanese and Korean (fcitx5)
+Comment=Typing Chinese, Japanese and Korean (fcitx5), when turned on in Input Methods
 Exec=syluxium-input-method
 NoDisplay=true
 OnlyShowIn=XFCE;

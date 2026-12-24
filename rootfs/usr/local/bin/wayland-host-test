@@ -229,6 +229,8 @@ dnd)
 im)
     # input methods: Chinese (pinyin), Japanese (anthy), Korean (hangul) in an
     # X11 and a hosted Mousepad; the text read back through the clipboard
+    # (turned on first, as Settings > Input Methods does)
+    asuser syluxium-input-method --set pinyin anthy hangul
     for i in $(seq 20); do pgrep -u 1000 -x fcitx5 > /dev/null && break; sleep 1; done
     say "im: fcitx5 $(pgrep -u 1000 -x fcitx5 || echo NOT running) profile: $(grep -c '^Name=' /home/syluxium/.config/fcitx5/profile 2>/dev/null) entries"
     asuser env GDK_BACKEND=x11 mousepad --disable-server &

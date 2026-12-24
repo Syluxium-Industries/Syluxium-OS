@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Input Methods
+Comment=Typing Chinese, Japanese and Korean
+Exec=syluxium-input-method --settings
+Icon=input-keyboard
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
