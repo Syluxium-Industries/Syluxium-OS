@@ -152,7 +152,7 @@ DEBIAN_PKGS  += bubblewrap
 # Pre-installed AppImage: LiquidFrames (frame generation), the official
 # release from GitHub checked against its SHA256SUMS (tools/fetch-liquidframes.sh;
 # skipped with a warning when it can't be fetched). Start menu entry only.
-LIQUIDFRAMES_VERSION ?= 0.2.0
+LIQUIDFRAMES_VERSION ?= 0.2.1
 # The web browser: Mimir, the official release package from GitHub checked
 # against its SHA-256, in /opt/mimir as its package (tools/mimir-deb.py; the repository has the same).
 MIMIR_VERSION ?= 1.8.4
