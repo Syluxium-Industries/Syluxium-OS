@@ -26,6 +26,10 @@ import tarfile
 
 SUITE = "stable"
 ARCHES = ["amd64"]
+# Components whose index also lists other components' packages: Syluxium's
+# "os" includes Mimir, its web browser, so a Syluxium system needs only the
+# "os" line (the file stays in one place, pool/mimir).
+ALSO = {"os": ["mimir"]}
 
 
 def control_of(deb):
@@ -82,7 +86,8 @@ def index(repo):
     for comp in components:
         for arch in ARCHES:
             stanzas = []
-            for deb in sorted(glob.glob(os.path.join(repo, "pool", comp, "*.deb"))):
+            pools = [comp] + [c for c in ALSO.get(comp, []) if c in components]
+            for deb in sorted(d for c in pools for d in glob.glob(os.path.join(repo, "pool", c, "*.deb"))):
                 control = control_of(deb)
                 a = field(control, "Architecture")
                 if a not in ("all", arch):

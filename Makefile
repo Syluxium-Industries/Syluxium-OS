@@ -149,8 +149,8 @@ DEBIAN_PKGS  += bubblewrap
 # skipped with a warning when it can't be fetched). Start menu entry only.
 LIQUIDFRAMES_VERSION ?= 0.2.0
 # The web browser: Mimir, the official release package from GitHub checked
-# against its SHA-256, in /opt/mimir (tools/install-mimir.sh).
-MIMIR_VERSION ?= 1.8.0
+# against its SHA-256, in /opt/mimir as its package (tools/mimir-deb.py; the repository has the same).
+MIMIR_VERSION ?= 1.8.4
 # (MIMIR_PACKAGE=<tar.xz> MIMIR_SHA256=<sum>: a local build of that version instead)
 # Input method: fcitx5 (X11 programs through its GTK module and XIM, Wayland
 # programs through syluxium-wayland-host) with Pinyin (Chinese), Anthy
@@ -308,7 +308,8 @@ DEBS        := $(BUILD)/debs
 APT_REPO    ?= /run/media/sylux/Games1/Syluxium OS/apt-repo
 APT_SIGNING ?= /run/media/sylux/Games1/Syluxium OS/apt-signing/gnupg
 repo: $(ROOTFS_DONE)
-	@python3 tools/mkrepo.py --repo "$(APT_REPO)" --gnupghome "$(APT_SIGNING)" --add os $(DEBS)/*.deb
+	@python3 tools/mkrepo.py --repo "$(APT_REPO)" --gnupghome "$(APT_SIGNING)" --add os $(DEBS)/syluxium-*.deb
+	@python3 tools/mkrepo.py --repo "$(APT_REPO)" --gnupghome "$(APT_SIGNING)" --add mimir $(DEBS)/mimir_$(MIMIR_VERSION)_amd64.deb
 # Upload it to os.syluxium.com/apt (apt-publish.conf).
 publish-repo:
 	@tools/publish-repo.sh "$(APT_REPO)"
@@ -646,7 +647,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py tools/mkdeb.py tools/syluxium-packages.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh tools/install-mimir.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py tools/mkdeb.py tools/syluxium-packages.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh tools/mimir-deb.py $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -671,7 +672,7 @@ $(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py tools/mkdeb.py tools/syluxium-packag
 	@# Syluxium's own files as packages (syluxium-base, -desktop, -tools, the
 	@# repository key): dpkg owns them, so Syluxium Update can update them.
 	@python3 tools/syluxium-packages.py build --out $(DEBS) --debian-root $(DEBIAN_ROOT)
-	@python3 tools/syluxium-packages.py register --debs $(DEBS) --root $(ROOTFS) --debian-root $(DEBIAN_ROOT)
+	@python3 tools/syluxium-packages.py register --root $(ROOTFS) --debian-root $(DEBIAN_ROOT) $(DEBS)/syluxium-*.deb
 	@# Permissions the copy above doesn't carry: root's home folder and the
 	@# sudo rules are root's only.
 	@chmod 700 $(ROOTFS)/root
@@ -700,11 +701,13 @@ $(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py tools/mkdeb.py tools/syluxium-packag
 	@python3 rootfs/usr/local/sbin/syluxium-wayland-apps --root $(ROOTFS) | sed 's/^/  WAYL  /'
 	@# Pre-installed AppImages (before the triggers: menu and icon caches include them).
 	@tools/install-appimage.sh $(ROOTFS) liquidframes "$$(tools/fetch-liquidframes.sh $(LIQUIDFRAMES_VERSION) deps/liquidframes 2>/dev/null)"
-	@MIMIR_PACKAGE="$(MIMIR_PACKAGE)" MIMIR_SHA256="$(MIMIR_SHA256)" tools/install-mimir.sh $(ROOTFS) $(MIMIR_VERSION) deps/mimir
-	@# Mimir is the web browser programs open (Debian's alternatives).
-	@ln -sf /usr/bin/mimir $(ROOTFS)/etc/alternatives/x-www-browser
-	@ln -sf /usr/bin/mimir $(ROOTFS)/etc/alternatives/gnome-www-browser
-	@rm -f $(ROOTFS)/etc/alternatives/x-www-browser.1
+	@# Mimir, the web browser: its package (made from the official release,
+	@# the same one the repository has), installed with its install script
+	@# (Debian's alternatives: the web browser programs open).
+	@rm -f $(DEBS)/mimir_*.deb
+	@MIMIR_PACKAGE="$(MIMIR_PACKAGE)" MIMIR_SHA256="$(MIMIR_SHA256)" python3 tools/mimir-deb.py $(MIMIR_VERSION) deps/mimir $(DEBS) > /dev/null
+	@python3 tools/syluxium-packages.py register --root $(ROOTFS) --debian-root $(DEBIAN_ROOT) $(DEBS)/mimir_$(MIMIR_VERSION)_amd64.deb
+	@bwrap --bind $(ROOTFS) / --proc /proc --dev /dev --tmpfs /tmp /var/lib/dpkg/info/mimir.postinst configure
 	@# What Debian's install scripts and triggers would build (MIME types, image loaders, schemas, icons).
 	@tools/run-triggers.sh $(ROOTFS)
 	@# /var/run and /var/lock point into /run, as on Debian (programs look for

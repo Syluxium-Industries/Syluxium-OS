@@ -9,8 +9,12 @@ directory, mode or None to keep the source's). Symlinks are stored as links.
 """
 import hashlib
 import io
+import lzma
 import os
+import shutil
+import subprocess
 import tarfile
+import tempfile
 import time
 
 MTIME = int(os.environ.get("SOURCE_DATE_EPOCH", "0")) or int(time.time())
@@ -32,11 +36,22 @@ def _info(name: str, kind: bytes, mode: int, size: int = 0, link: str = "") -> t
 
 
 def _tar_xz(entries) -> bytes:
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:xz", format=tarfile.GNU_FORMAT) as tar:
-        for ti, data in entries:
-            tar.addfile(ti, io.BytesIO(data) if data is not None else None)
-    return buf.getvalue()
+    # (through xz -T0 when it's there: big packages such as Mimir's compress
+    # many times faster on all cores)
+    with tempfile.TemporaryFile() as raw:
+        with tarfile.open(fileobj=raw, mode="w", format=tarfile.GNU_FORMAT) as tar:
+            for ti, src in entries:
+                if src is None:
+                    tar.addfile(ti)
+                elif isinstance(src, bytes):
+                    tar.addfile(ti, io.BytesIO(src))
+                else:
+                    with open(src, "rb") as f:
+                        tar.addfile(ti, f)
+        raw.seek(0)
+        if shutil.which("xz"):
+            return subprocess.run(["xz", "-T0", "-6", "-c"], stdin=raw, capture_output=True, check=True).stdout
+        return lzma.compress(raw.read(), preset=6)
 
 
 def build_deb(out_path, fields, files, conffiles=(), scripts=None):
@@ -62,12 +77,16 @@ def build_deb(out_path, fields, files, conffiles=(), scripts=None):
         if os.path.islink(src):
             data_entries.append((_info(f"./{path}", tarfile.SYMTYPE, 0o777, link=os.readlink(src)), None))
             continue
-        data = open(src, "rb").read()
+        h, n = hashlib.md5(), 0
+        with open(src, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+                n += len(block)
         if mode is None:
             mode = 0o755 if os.stat(src).st_mode & 0o111 else 0o644
-        data_entries.append((_info(f"./{path}", tarfile.REGTYPE, mode, len(data)), data))
-        md5s["/" + path] = hashlib.md5(data).hexdigest()
-        size += len(data)
+        data_entries.append((_info(f"./{path}", tarfile.REGTYPE, mode, n), src))
+        md5s["/" + path] = h.hexdigest()
+        size += n
 
     fields = dict(fields)
     fields["Installed-Size"] = str(max(1, (size + 1023) // 1024))

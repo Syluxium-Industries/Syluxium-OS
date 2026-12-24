@@ -6,6 +6,11 @@
 # The session's message bus (D-Bus) first: Xfce's settings (also those the
 # first-login setup below writes), notifications and file manager talk
 # through it, and the login screen doesn't start one.
+# Before it, the user's runtime folder (made at login by
+# lightdm-session-setup): LightDM starts sessions through /etc/X11/Xsession,
+# which doesn't read /etc/profile.d, and sockets, sound and Mimir's private
+# profile folder need XDG_RUNTIME_DIR.
+. /etc/profile.d/xdg-runtime.sh
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session -- "$0" "$@"
 export XDG_CONFIG_DIRS=/etc/xdg/syluxium:/etc/xdg
 export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=syluxium DESKTOP_SESSION=syluxium

@@ -3,12 +3,12 @@
 fixes to them through apt (Syluxium Update) like Debian's own updates.
 
     syluxium-packages.py build --out build/debs [--version 3.1.1] --debian-root build/rootfs-debian
-    syluxium-packages.py register --debs build/debs --root build/rootfs --debian-root build/rootfs-debian
+    syluxium-packages.py register --root build/rootfs --debian-root build/rootfs-debian build/debs/*.deb
 
 build: sorts rootfs/ into the packages below and writes one .deb each.
-register: records the packages as installed in an image's dpkg database (the
-image build copies rootfs/ itself; this makes dpkg own those files), with
-the diversions for the Debian files Syluxium replaces.
+register: puts packages' files in an image and records them as installed in
+its dpkg database (Syluxium's own, with the diversions for the Debian files
+Syluxium replaces, and others such as Mimir's).
 
 Packages:
   syluxium-archive-keyring  the repository's key and apt source
@@ -197,7 +197,9 @@ exit 0
 def depends_for(pkg, version):
     if pkg == "syluxium-base":
         return "syluxium-archive-keyring"
-    if pkg in ("syluxium-desktop", "syluxium-tools"):
+    if pkg == "syluxium-desktop":
+        return f"syluxium-base (>= {version}), mimir"   # (the desktop's web browser)
+    if pkg == "syluxium-tools":
         return f"syluxium-base (>= {version})"
     return None
 
@@ -252,7 +254,7 @@ def cmd_register(args):
     dpkg = os.path.join(root, "var/lib/dpkg")
     status_path = os.path.join(dpkg, "status")
     status = open(status_path).read()
-    for deb in sorted(glob.glob(os.path.join(args.debs, "syluxium-*.deb"))):
+    for deb in args.debs:
         info, tar = read_deb(deb)
         control = info["control"].decode().rstrip("\n")
         pkg = re.search(r"^Package: (\S+)", control, re.M).group(1)
@@ -321,7 +323,7 @@ def main():
     b.add_argument("--version")
     b.add_argument("--debian-root")
     r = sub.add_parser("register")
-    r.add_argument("--debs", required=True)
+    r.add_argument("debs", nargs="+", help="the packages (.deb) to record")
     r.add_argument("--root", required=True)
     r.add_argument("--debian-root", required=True)
     args = ap.parse_args()
