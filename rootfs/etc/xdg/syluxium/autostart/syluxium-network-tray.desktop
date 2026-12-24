@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Network
+Comment=Network and Wi-Fi status in the taskbar
+Exec=syluxium-network-tray
+Icon=network
+NoDisplay=true
+OnlyShowIn=XFCE;

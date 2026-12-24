@@ -1,0 +1,323 @@
+#!/usr/bin/python3
+"""The network icon in the taskbar's tray: wired or Wi-Fi (with the signal
+strength), connecting, not connected, Wi-Fi turned off. It only reads
+/sys/class/net, /sys/class/rfkill and /proc (every few seconds, no root),
+and asks iw for the Wi-Fi network's name when the connection changes.
+Click: the Wi-Fi chooser (Network Connections when there's no Wi-Fi
+adapter); right-click: both. Started from autostart."""
+import os
+import socket
+import subprocess
+import sys
+import time
+import warnings
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+WIFI_MENU = "/usr/local/bin/syluxium-wifi-menu"
+NETCONN = "/usr/local/bin/syluxium-netconn"
+IW = "/usr/sbin/iw"
+WPA_CLI = "/usr/sbin/wpa_cli"
+JOINING = {"AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE"}
+TICK = 3
+# Without an address this long after the link came up: "no internet address"
+# instead of "connecting" (DHCP gave up or isn't answering).
+CONNECTING_GRACE = 40
+# Symbolic icons drawn in the Dusk taskbar's text colour (the bar is dark).
+FG = Gdk.RGBA()
+FG.parse("#e8ebf4")
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def adapters():
+    """Physical network adapters: name -> wireless (True/False)."""
+    out = {}
+    try:
+        names = os.listdir("/sys/class/net")
+    except OSError:
+        return out
+    for n in names:
+        base = f"/sys/class/net/{n}"
+        if n == "lo" or not os.path.exists(f"{base}/device"):
+            continue
+        out[n] = os.path.isdir(f"{base}/wireless") or os.path.exists(f"{base}/phy80211")
+    return out
+
+
+def default_routes():
+    """Adapters with a default IPv4 route (/proc/net/route)."""
+    out = set()
+    for line in read("/proc/net/route").splitlines()[1:]:
+        p = line.split()
+        try:
+            if len(p) > 3 and p[1] == "00000000" and int(p[3], 16) & 0x1:
+                out.add(p[0])
+        except ValueError:
+            pass
+    return out
+
+
+def wifi_levels():
+    """Signal of each Wi-Fi adapter in percent (/proc/net/wireless)."""
+    out = {}
+    for line in read("/proc/net/wireless").splitlines()[2:]:
+        name, _, rest = line.partition(":")
+        p = rest.split()
+        if len(p) < 3:
+            continue
+        try:
+            quality = float(p[1].rstrip("."))
+            level = float(p[2].rstrip("."))
+        except ValueError:
+            continue
+        if level < 0:
+            pct = 2 * (level + 100)
+        elif level > 0 and level <= 100 and quality == 0:
+            pct = level
+        else:
+            pct = quality * 100 / 70
+        out[name.strip()] = max(0, min(100, int(pct)))
+    return out
+
+
+def wifi_blocked():
+    """'hard' or 'soft' when every Wi-Fi radio is switched off (rfkill), else ''."""
+    states = []
+    try:
+        names = os.listdir("/sys/class/rfkill")
+    except OSError:
+        return ""
+    for r in names:
+        base = f"/sys/class/rfkill/{r}"
+        if read(f"{base}/type") != "wlan":
+            continue
+        if read(f"{base}/hard") == "1":
+            states.append("hard")
+        elif read(f"{base}/soft") == "1":
+            states.append("soft")
+        else:
+            return ""
+    if not states:
+        return ""
+    return "hard" if "hard" in states else "soft"
+
+
+def ssid_of(iface):
+    try:
+        out = subprocess.run([IW, "dev", iface, "link"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("SSID:"):
+            return line[5:].strip()
+    return ""
+
+
+def wpa_state(iface):
+    """wpa_supplicant's state for a Wi-Fi adapter (members of netdev may ask)."""
+    if not os.path.exists(f"/run/wpa_supplicant/{iface}"):
+        return ""
+    try:
+        out = subprocess.run([WPA_CLI, "-p", "/run/wpa_supplicant", "-i", iface, "status"],
+                             capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    for line in out.splitlines():
+        if line.startswith("wpa_state="):
+            return line[10:].strip()
+    return ""
+
+
+def signal_icon(pct):
+    if pct >= 75:
+        return "network-wireless-signal-excellent-symbolic"
+    if pct >= 50:
+        return "network-wireless-signal-good-symbolic"
+    if pct >= 25:
+        return "network-wireless-signal-ok-symbolic"
+    return "network-wireless-signal-weak-symbolic"
+
+
+class Tray:
+    def __init__(self):
+        self.icon = Gtk.StatusIcon()
+        self.icon.set_title("Network")
+        self.icon.set_name("syluxium-network-tray")
+        self.icon.connect("activate", self.on_click)
+        self.icon.connect("popup-menu", self.on_menu)
+        self.icon.connect("size-changed", self.on_size)
+        self.size = 20
+        self.shown = None
+        self.has_wifi = False
+        self.link_since = {}
+        self.ssids = {}
+        self.ssid_checked = {}
+        self.children = []
+        self.menu = Gtk.Menu()
+        for text, cmd in (("Wi-Fi Networks", WIFI_MENU), ("Network Connections", NETCONN)):
+            item = Gtk.MenuItem(label=text)
+            item.connect("activate", lambda _w, c=cmd: self.launch(c))
+            self.menu.append(item)
+        self.menu.show_all()
+        Gtk.IconTheme.get_default().connect("changed", lambda *_: self.redraw())
+        self.tick()
+        GLib.timeout_add_seconds(TICK, self.tick)
+
+    def launch(self, cmd):
+        for p in self.children:
+            if p.args[0] == cmd and p.poll() is None and cmd == WIFI_MENU:
+                return
+        try:
+            self.children.append(subprocess.Popen([cmd], start_new_session=True))
+        except OSError as e:
+            print("cannot start", cmd, e, file=sys.stderr)
+
+    def on_click(self, _icon):
+        self.launch(WIFI_MENU if self.has_wifi else NETCONN)
+
+    def on_menu(self, icon, button, when):
+        self.menu.popup(None, None, Gtk.StatusIcon.position_menu, icon, button, when)
+
+    def on_size(self, _icon, size):
+        if size > 0 and size != self.size:
+            self.size = size
+            self.redraw()
+        return True
+
+    def ssid(self, iface, connected):
+        now = time.monotonic()
+        if not connected:
+            self.ssids.pop(iface, None)
+            self.ssid_checked.pop(iface, None)
+            return ""
+        if iface not in self.ssids or now - self.ssid_checked.get(iface, 0) > 30:
+            self.ssids[iface] = ssid_of(iface)
+            self.ssid_checked[iface] = now
+        return self.ssids[iface]
+
+    def state(self):
+        """(icon name, tooltip) for the state of the adapters."""
+        ads = adapters()
+        self.has_wifi = any(ads.values())
+        routes = default_routes()
+        now = time.monotonic()
+        wired_up, wifi_up, waiting = [], [], []
+        for name, wireless in sorted(ads.items()):
+            oper = read(f"/sys/class/net/{name}/operstate")
+            carrier = read(f"/sys/class/net/{name}/carrier") == "1"
+            linked = oper == "up" or (carrier and oper in ("unknown", ""))
+            if not linked:
+                self.link_since.pop(name, None)
+                if wireless and wpa_state(name) in JOINING:
+                    waiting.append((name, wireless, True))
+                continue
+            since = self.link_since.setdefault(name, now)
+            if name in routes:
+                (wifi_up if wireless else wired_up).append(name)
+            else:
+                waiting.append((name, wireless, now - since < CONNECTING_GRACE))
+        for name in list(self.link_since):
+            if name not in ads:
+                self.link_since.pop(name, None)
+        levels = wifi_levels() if self.has_wifi else {}
+        for name in ads:
+            if ads[name] and name not in wifi_up:
+                self.ssid(name, False)
+        if wired_up:
+            return "network-wired-symbolic", "Wired network connected"
+        if wifi_up:
+            name = wifi_up[0]
+            ssid = self.ssid(name, True)
+            pct = levels.get(name)
+            icon = signal_icon(pct) if pct is not None else "network-wireless-connected-symbolic"
+            tip = f"Connected to {ssid} (Wi-Fi)" if ssid else "Connected to a Wi-Fi network"
+            if pct is not None:
+                tip += f"\nSignal: {pct}%"
+            return icon, tip
+        if routes:
+            return "network-transmit-receive-symbolic", "Network connected"
+        for name, wireless, fresh in waiting:
+            if fresh:
+                if wireless:
+                    return "network-wireless-acquiring-symbolic", "Connecting to Wi-Fi..."
+                return "network-wired-acquiring-symbolic", "Connecting to the wired network..."
+        for name, wireless, fresh in waiting:
+            if wireless:
+                ssid = self.ssid(name, True)
+                where = f"{ssid} (Wi-Fi)" if ssid else "a Wi-Fi network"
+                return "network-wireless-no-route-symbolic", f"Connected to {where}, but no internet address"
+            return "network-wired-no-route-symbolic", "Wired network plugged in, but no internet address"
+        if self.has_wifi:
+            blocked = wifi_blocked()
+            if blocked == "hard":
+                return "network-wireless-hardware-disabled-symbolic", "Not connected\nWi-Fi is switched off (airplane mode or the Wi-Fi switch)"
+            if blocked:
+                return "network-wireless-disabled-symbolic", "Not connected\nWi-Fi is turned off"
+            return "network-wireless-offline-symbolic", "Not connected\nClick to choose a Wi-Fi network"
+        if ads:
+            return "network-wired-disconnected-symbolic", "Not connected\nNo network cable plugged in"
+        return "network-offline-symbolic", "Not connected\nNo network adapter was found"
+
+    def redraw(self):
+        if not self.shown:
+            return
+        name = self.shown[0]
+        fallback = name.replace("-symbolic", "")
+        theme = Gtk.IconTheme.get_default()
+        info = theme.lookup_icon(name, self.size, Gtk.IconLookupFlags.FORCE_SIZE)
+        if info is not None:
+            try:
+                pixbuf, _ = info.load_symbolic(FG, None, None, None)
+                self.icon.set_from_pixbuf(pixbuf)
+                return
+            except GLib.Error:
+                pass
+        self.icon.set_from_icon_name(fallback if theme.has_icon(fallback) else "network")
+
+    def tick(self):
+        self.children = [p for p in self.children if p.poll() is None]
+        try:
+            shown = self.state()
+        except Exception as e:  # noqa: BLE001  (the icon stays, whatever an adapter reports)
+            print("network state:", e, file=sys.stderr)
+            shown = ("network-offline-symbolic", "Network state unknown")
+        if shown != self.shown:
+            icon_changed = not self.shown or shown[0] != self.shown[0]
+            self.shown = shown
+            if icon_changed:
+                self.redraw()
+            self.icon.set_tooltip_text(shown[1])
+        return True
+
+
+def main():
+    lock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    try:
+        lock.bind(f"\0syluxium-network-tray-{os.getuid()}")
+    except OSError:
+        return 0
+    if not Gtk.init_check(sys.argv)[0]:
+        return 0
+    Tray()
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, Gtk.main_quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 2, Gtk.main_quit)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
