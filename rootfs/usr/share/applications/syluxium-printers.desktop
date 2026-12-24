@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Printers and Faxes
-GenericName=Printers and Faxes
-Comment=Add printers, see print jobs and set printing options
-Exec=tdecmshell printers
+Name=Printers
+GenericName=Printers
+Comment=Add printers, see print jobs and set printing options (the CUPS printing system)
+Exec=mimir http://localhost:631/
 Icon=printer
-Categories=Qt;TDE;Settings;HardwareSettings;Printing;
+Categories=Settings;HardwareSettings;Printing;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
