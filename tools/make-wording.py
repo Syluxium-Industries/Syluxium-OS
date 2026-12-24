@@ -18,6 +18,20 @@ from syluxium_names import rename
 LANG = "en_SX"
 
 CATALOGS = {
+    # User Accounts (KUser), Event Viewer (KSystemlog), Magnifier, On-Screen Keyboard
+    "kuser": {
+        "TDE User Manager": "User Accounts",
+        "TDE User Editor": "User Accounts",
+    },
+    "ksystemlog": {
+        "System Logs Viewer Tool for TDE": "The event logs of this computer",
+    },
+    "kmag": {
+        "Screen magnifier for the Trinity Desktop Environment (TDE)": "Enlarges part of the screen",
+    },
+    "kvkbd": {
+        "A virtual keyboard for TDE": "Type with the mouse or a touch screen",
+    },
     # TDE's common strings (used by the programs below): "3:46 PM"
     "tdelibs": {
         "am": "AM",
@@ -109,6 +123,11 @@ SCAN = {
     "tdmgreet": ["opt/trinity/bin/tdm_greet"],
     "tdm": ["opt/trinity/bin/tdm_config"],
     "ksplash": ["opt/trinity/bin/ksplash"],
+    # The Trinity programs kept in the Xfce desktop (window titles, About boxes)
+    "kuser": ["opt/trinity/bin/kuser"],
+    "ksystemlog": ["opt/trinity/bin/ksystemlog"],
+    "kmag": ["opt/trinity/bin/kmag"],
+    "kvkbd": ["opt/trinity/bin/kvkbd"],
 }
 
 

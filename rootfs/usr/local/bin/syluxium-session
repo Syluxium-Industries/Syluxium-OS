@@ -15,12 +15,17 @@
 export XDG_CONFIG_DIRS=/etc/xdg/syluxium:/etc/xdg
 export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=syluxium DESKTOP_SESSION=syluxium
 export XDG_MENU_PREFIX=xfce-
+# Trinity's programs (E-mail, Media Player, Magnifier, ...) live in /opt/trinity/bin.
+case ":$PATH:" in *:/opt/trinity/bin:*) ;; *) export PATH=/opt/trinity/bin:$PATH ;; esac
 # An X11 session: programs that can use either X11 or Wayland must take X11
 # (GTK would otherwise try a Wayland socket left in the runtime folder, e.g.
 # wayland-0). Wayland programs run through syluxium-wayland-run, which sets
 # their own WAYLAND_DISPLAY (syluxium-x11-0) and toolkit choices.
 unset WAYLAND_DISPLAY WAYLAND_SOCKET
 export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11
+# A UTF-8 locale for the programs (file names, terminals): without one,
+# the session runs in plain "C" (LightDM sets none on Syluxium).
+[ -n "${LANG:-}" ] || export LANG=C.UTF-8
 # Boot option novaapi (syluxium-display-config): no hardware video decoding.
 [ -e /run/syluxium/vaapi-off ] && export LIBVA_DRIVER_NAME=syluxium-off VDPAU_DRIVER=syluxium-off
 # Input method (Chinese, Japanese, Korean, compose): fcitx5, started from
