@@ -1,0 +1,15 @@
+# Trinity's repository: below Debian. A package Debian has always comes from
+# Debian (even when Trinity's rebuild is newer), so Syluxium stays a Debian
+# system; the Trinity apps and libraries only Trinity has can still be
+# installed, and are updated from Trinity (above 100, the priority of what is
+# already installed).
+Package: *
+Pin: release o=trinitydesktop.org
+Pin-Priority: 400
+
+# Exception: Trinity's own build of libart, which its core library
+# (tdelibs14-trinity) needs exactly. Only this may come from Trinity when
+# Trinity's version is newer.
+Package: libart-2.0-2 libart-2.0-dev
+Pin: release o=trinitydesktop.org
+Pin-Priority: 500
