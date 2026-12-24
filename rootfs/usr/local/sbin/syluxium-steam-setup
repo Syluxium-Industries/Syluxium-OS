@@ -3,24 +3,58 @@
 # on the stick, through apt from Debian: 32-bit support (i386) and its graphics
 # stack (Mesa, Vulkan; NVIDIA's 32-bit libraries when NVIDIA's driver runs),
 # Steam's controller rules (steam-devices) and Debian's steam-installer.
-# A progress window while it works; the log is /var/log/syluxium-steam-setup.log.
+# The work runs on its own; a progress window follows it (apt's own download
+# and install percentages) and closing it doesn't stop the work. The log is
+# /var/log/syluxium-steam-setup.log.
 log=/var/log/syluxium-steam-setup.log
-status=$(mktemp)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 packages="steam-installer steam-devices libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386"
 [ -e /sys/module/nvidia/version ] && packages="nvidia-driver-libs:i386 $packages"
-{
+
+# The work: each step's text in $work/step, apt's progress lines in
+# $work/apt (APT::Status-Fd: "dlstatus:...:<percent>:..." while downloading,
+# "pmstatus:...:<percent>:..." while installing), the result in $work/rc.
+(
     echo "== $(date)"
-    echo "# Adding 32-bit support..."
-    dpkg --add-architecture i386 >> "$log" 2>&1 || { echo 1 > "$status"; exit; }
-    echo "# Checking for software (this takes a minute)..."
-    apt-get update >> "$log" 2>&1 || { echo 2 > "$status"; exit; }
-    echo "# Downloading and installing Steam's parts (about 160 MB)..."
-    apt-get -y -o Dpkg::Options::=--force-confold install $packages >> "$log" 2>&1
-    echo $? > "$status"
-} 2>> "$log" | grep --line-buffered '^#' | yad --progress --pulsate --auto-close --no-buttons --center \
-    --width 460 --title "Setting up Steam" --window-icon=syluxium-games --text "Setting up Steam..." 2>/dev/null
-rc=$(cat "$status" 2>/dev/null); rm -f "$status"
+    echo "Adding 32-bit support..." > "$work/step"
+    dpkg --add-architecture i386 || { echo 1 > "$work/rc"; exit; }
+    echo "Checking for software..." > "$work/step"
+    apt-get update || { echo 2 > "$work/rc"; exit; }
+    echo "Downloading and installing Steam's parts (about 160 MB)..." > "$work/step"
+    apt-get -y -o Dpkg::Options::=--force-confold -o APT::Status-Fd=3 install $packages 3> "$work/apt"
+    echo $? > "$work/rc"
+) >> "$log" 2>&1 < /dev/null &
+worker=$!
+
+# The window: download counts for the first half of the bar, installing for
+# the second. (If it can't open or is closed, the work goes on.)
+(
+    trap '' PIPE
+    last=
+    while [ ! -e "$work/rc" ]; do
+        step=$(cat "$work/step" 2>/dev/null)
+        line=$(tail -n 1 "$work/apt" 2>/dev/null)
+        pct=$(echo "$line" | cut -d: -f3 | cut -d. -f1)
+        case "$line" in
+            dlstatus:*) pct=$(( ${pct:-0} / 2 )) ;;
+            pmstatus:*) pct=$(( 50 + ${pct:-0} / 2 )) ;;
+            *) pct=0 ;;
+        esac
+        [ "$pct" -gt 99 ] && pct=99
+        now="$pct|$step"
+        if [ "$now" != "$last" ]; then
+            echo "$pct" && echo "# $step"
+            last=$now
+        fi
+        sleep 1
+    done
+    echo 100
+) | yad --progress --auto-close --no-buttons --center --width 460 --title "Setting up Steam" \
+        --window-icon=syluxium-games --text "Setting up Steam..." 2>/dev/null
+wait "$worker"
+rc=$(cat "$work/rc" 2>/dev/null)
 if [ "$rc" != 0 ]; then
     yad --error --center --width 460 --title "Steam" --window-icon=syluxium-games --button="Close:0" \
         --text "Steam could not be set up. Are you connected to the Internet?\n\nDetails: $log" 2>/dev/null
