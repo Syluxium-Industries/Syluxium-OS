@@ -6,5 +6,5 @@ Comment=Turn Bluetooth on or off, pair and connect mice, keyboards, headphones a
 Exec=syluxium-bluetooth
 Icon=syluxium-bluetooth
 Terminal=false
-Categories=Settings;HardwareSettings;
+Categories=Settings;HardwareSettings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
 Keywords=bluetooth;pair;headset;headphones;mouse;keyboard;wireless;

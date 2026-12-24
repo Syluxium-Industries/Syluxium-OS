@@ -6,5 +6,5 @@ Comment=Network adapters: status, IP addresses, DHCP or static settings, enable 
 Exec=syluxium-netconn
 Icon=syluxium-network-connections
 Terminal=false
-Categories=Settings;System;
+Categories=Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
 Keywords=network;ethernet;wifi;ip;dhcp;adapter;firewall;

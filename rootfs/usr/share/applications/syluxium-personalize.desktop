@@ -4,4 +4,4 @@ Name=Personalize
 Comment=Taskbar transparency, glass blur, accent colour and wallpaper
 Exec=syluxium-personalize
 Icon=preferences-desktop-theme
-Categories=Settings;DesktopSettings;
+Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;

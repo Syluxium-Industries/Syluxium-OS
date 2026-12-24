@@ -4,4 +4,4 @@ Name=Wi-Fi Networks
 Comment=Connect to a Wi-Fi network
 Exec=syluxium-wifi-menu
 Icon=network
-Categories=Settings;Network;
+Categories=Settings;Network;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

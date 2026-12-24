@@ -5,4 +5,4 @@ GenericName=User Accounts
 Comment=Add, remove and change user accounts, passwords and account types
 Exec=syluxium-user-accounts
 Icon=kuser
-Categories=Qt;TDE;Settings;System;
+Categories=Qt;TDE;Settings;System;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

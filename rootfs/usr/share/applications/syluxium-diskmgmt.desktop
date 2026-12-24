@@ -5,5 +5,4 @@ GenericName=Disk Management
 Comment=Partition, format and check disks
 Exec=syluxium-sudo gparted
 Icon=gparted
-X-TDE-SubstituteUID=true
 Categories=System;Settings;
