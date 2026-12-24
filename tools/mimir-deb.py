@@ -8,7 +8,9 @@ and newer: Mimir needs glibc 2.39).
     MIMIR_PACKAGE=<tar.xz> MIMIR_SHA256=<sum> mimir-deb.py ...   (a local build of that version)
 
 Installs /opt/mimir, /usr/bin/mimir, the menu entry and icons, and makes Mimir
-the system's web browser (x-www-browser) through Debian's alternatives.
+the system's web browser (x-www-browser) through Debian's alternatives;
+/opt/mimir/system-package tells Mimir that apt updates it, and an AppArmor
+profile lets Chromium's sandbox work on Ubuntu 24.04 and newer.
 Prints the package's path.
 """
 import hashlib
@@ -29,7 +31,28 @@ DEPENDS = ("libc6 (>= 2.39), libgcc-s1, libstdc++6, zlib1g, libasound2t64 | liba
            "libatspi2.0-0t64 | libatspi2.0-0, libcairo2, libcups2t64 | libcups2, libdbus-1-3, libexpat1, "
            "libfontconfig1, libgbm1, libglib2.0-0t64 | libglib2.0-0, libnspr4, libnss3, libpango-1.0-0, "
            "libudev1, libx11-6, libxcb1, libxcomposite1, libxcursor1, libxdamage1, libxext6, libxfixes3, "
-           "libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrandr2, libxrender1, libegl1, libgl1")
+           "libxi6, libxkbcommon0, libxkbcommon-x11-0, libxrandr2, libxrender1, libegl1, libgl1, "
+           "libwayland-client0, libwayland-cursor0, libwayland-egl1, libx11-xcb1, libdrm2, libfreetype6, "
+           "libharfbuzz0b, libgtk-3-0t64 | libgtk-4-1")
+# (Mimir runs without these, with less: Open/Save dialogs, accent colour and
+# dark mode through the desktop portal; the password manager's key through a
+# Secret Service; the password prompt before showing a saved password;
+# "open file" from Downloads; video decoding)
+RECOMMENDS = ("xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-backend, "
+              "gnome-keyring | secret-service, pkexec, xdg-utils, libva2")
+# Mimir's own update check stays quiet: apt brings its new versions.
+SYSTEM_PACKAGE = "your system's software updates\n"
+# Ubuntu 24.04 and newer allow unprivileged user namespaces only to programs
+# with an AppArmor profile that says so: Chromium's sandbox needs them.
+APPARMOR = """abi <abi/4.0>,
+include <tunables/global>
+
+profile mimir /opt/mimir/mimir flags=(unconfined) {
+  userns,
+
+  include if exists <local/mimir>
+}
+"""
 
 PREINST = """#!/bin/sh
 set -e
@@ -43,6 +66,9 @@ exit 0
 POSTINST = """#!/bin/sh
 set -e
 if [ "$1" = configure ]; then
+    if [ -x /sbin/apparmor_parser ] && [ -d /sys/kernel/security/apparmor ]; then
+        apparmor_parser -r -T -W /etc/apparmor.d/mimir || true
+    fi
     update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/bin/mimir 210
     update-alternatives --install /usr/bin/gnome-www-browser gnome-www-browser /usr/bin/mimir 210
 fi
@@ -119,18 +145,24 @@ def main():
         os.symlink("/opt/mimir/mimir", link)
         files.append(("usr/bin/mimir", link, None))
         files.append(("usr/share/applications/mimir.desktop", os.path.join(top, "mimir.desktop"), 0o644))
+        for rel, text in (("opt/mimir/system-package", SYSTEM_PACKAGE), ("etc/apparmor.d/mimir", APPARMOR)):
+            p = os.path.join(tmp, rel.replace("/", "_"))
+            open(p, "w").write(text)
+            files.append((rel, p, 0o644))
         for s in ICON_SIZES:
             files.append((f"usr/share/icons/hicolor/{s}x{s}/apps/mimir.png",
                           os.path.join(top, "icons", f"mimir-{s}.png"), 0o644))
         fields = {"Package": "mimir", "Version": version, "Architecture": "amd64",
                   "Maintainer": "Syluxium Industries <caleb@syluxium.com>", "Depends": DEPENDS,
+                  "Recommends": RECOMMENDS,
                   "Provides": "www-browser, gnome-www-browser", "Section": "web", "Priority": "optional",
                   "Homepage": "https://mimir.syluxium.com",
                   "Description": "Mimir web browser\n Syluxium Industries' open-source web browser: simple and fast,\n"
                                  " with tabs, extensions and containers."}
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, f"mimir_{version}_amd64.deb")
-        build_deb(out, fields, files, (), {"preinst": PREINST, "postinst": POSTINST, "prerm": PRERM})
+        build_deb(out, fields, files, ("/etc/apparmor.d/mimir",),
+                  {"preinst": PREINST, "postinst": POSTINST, "prerm": PRERM})
     print(out)
 
 

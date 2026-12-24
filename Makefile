@@ -106,6 +106,11 @@ DEBIAN_PKGS  += abiword libnotify-bin avahi-daemon avahi-utils cups-browsed libn
 # Xfce session: core (the Dusk desktop) and its login screen (LightDM with
 # its GTK greeter, in the Dusk look: /etc/lightdm).
 DEBIAN_PKGS  += lightdm lightdm-gtk-greeter
+# What Mimir's package recommends (apt adds it when Mimir arrives through an
+# update, so new systems match): the desktop portal for its Open/Save
+# dialogs, dark mode and accent colour, and a Secret Service for its
+# password manager's key.
+DEBIAN_PKGS  += xdg-desktop-portal xdg-desktop-portal-gtk gnome-keyring
 DEBIAN_PKGS  += xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf thunar \
                 xfce4-whiskermenu-plugin volumeicon-alsa xfce4-power-manager \
                 xfce4-appfinder libxfce4ui-utils gvfs gvfs-daemons xdg-user-dirs
