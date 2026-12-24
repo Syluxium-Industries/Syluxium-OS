@@ -5,7 +5,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Each step's start goes into the kernel log (timestamps show slow steps)
 # and, with the loading screen on, under its progress bar.
 step() {
-    echo "syluxium-init: $*" > /dev/kmsg 2>/dev/null
+    echo "<6>syluxium-init: $*" > /dev/kmsg 2>/dev/null
     [ -n "$2" ] && plymouth --ping 2>/dev/null && plymouth display-message --text="$2" 2>/dev/null
 }
 
@@ -105,9 +105,9 @@ if [ -x "$udevd" ]; then
     if grep -qw splash /proc/cmdline && [ -x /usr/sbin/plymouthd ] && ! plymouth --ping 2>/dev/null; then
         mkdir -p /run/plymouth
         plymouthd --mode=boot --attach-to-session --pid-file=/run/plymouth/pid && plymouth show-splash
-        echo "syluxium-init: loading screen: plymouthd $(cat /run/plymouth/pid 2>/dev/null), ping $(plymouth --ping 2>/dev/null && echo ok)" > /dev/kmsg
+        echo "<6>syluxium-init: loading screen: plymouthd $(cat /run/plymouth/pid 2>/dev/null), ping $(plymouth --ping 2>/dev/null && echo ok)" > /dev/kmsg
     else
-        echo "syluxium-init: loading screen not started ($(grep -ow splash /proc/cmdline), $(ls /usr/sbin/plymouthd 2>&1), $(plymouth --ping 2>/dev/null && echo running))" > /dev/kmsg
+        echo "<6>syluxium-init: loading screen not started ($(grep -ow splash /proc/cmdline), $(ls /usr/sbin/plymouthd 2>&1), $(plymouth --ping 2>/dev/null && echo running))" > /dev/kmsg
     fi
     udevadm settle --timeout=30
 fi

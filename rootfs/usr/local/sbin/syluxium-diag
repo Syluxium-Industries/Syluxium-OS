@@ -148,7 +148,7 @@ gpu_report() {
             while kill -0 "$tp" 2>/dev/null && [ $i -lt 25 ]; do sleep 1; i=$((i + 1)); done
             if kill -0 "$tp" 2>/dev/null; then
                 echo "amdgputest still running after 25 s: thread dumps into the kernel log"
-                echo "syluxium-diag: amdgputest hung, thread dump" > /dev/kmsg 2>/dev/null
+                echo "<4>syluxium-diag: amdgputest hung, thread dump" > /dev/kmsg 2>/dev/null
                 echo w > /proc/sysrq-trigger 2>/dev/null
                 sleep 5
                 echo w > /proc/sysrq-trigger 2>/dev/null
@@ -161,7 +161,7 @@ gpu_report() {
     fi
     echo; echo "== Mesa's driver choice without X (EGL GBM, surfaceless and device platforms)"
     # (markers in the kernel log: the stick's stream shows which program ran)
-    kmark() { echo "syluxium-diag: $*" > /dev/kmsg 2>/dev/null; }
+    kmark() { echo "<6>syluxium-diag: $*" > /dev/kmsg 2>/dev/null; }
     for p in gbm surfaceless device; do
         kmark "starting eglinfo -B -p $p"
         echo "-- eglinfo -B -p $p"
