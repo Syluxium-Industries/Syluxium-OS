@@ -111,6 +111,31 @@ if [ -x "$udevd" ]; then
     fi
     udevadm settle --timeout=30
 fi
+# NVIDIA X Server Settings (Debian's nvidia-settings) only works with NVIDIA's
+# driver: without it, a hidden entry of the same name in
+# /usr/local/share/applications (ahead of /usr/share in the search path)
+# keeps it out of the Start menu. Made here, not packaged: the same disk
+# moves between computers.
+nvs=/usr/local/share/applications/nvidia-settings.desktop
+if [ -d /sys/module/nvidia ]; then
+    rm -f "$nvs"
+elif [ ! -e "$nvs" ]; then
+    mkdir -p "${nvs%/*}"
+    cat > "$nvs" <<'EOF'
+[Desktop Entry]
+# Syluxium (rc.sysinit): NVIDIA's driver isn't in use on this computer.
+Version=1.0
+Type=Application
+Name=NVIDIA X Server Settings
+Comment=Configure NVIDIA X Server Settings
+Exec=nvidia-settings
+Icon=nvidia-settings
+Terminal=false
+Categories=HardwareSettings;System;Settings;
+NoDisplay=true
+EOF
+    chmod 644 "$nvs"
+fi
 step "udev settled; loading /etc/modules" "Loading drivers"
 # Modules no hardware asks for (Debian's /etc/modules): Android's loop images
 # and binder devices, and more listed there.
