@@ -155,7 +155,7 @@ DEBIAN_PKGS  += bubblewrap
 LIQUIDFRAMES_VERSION ?= 0.2.1
 # The web browser: Mimir, the official release package from GitHub checked
 # against its SHA-256, in /opt/mimir as its package (tools/mimir-deb.py; the repository has the same).
-MIMIR_VERSION ?= 1.8.4
+MIMIR_VERSION ?= 1.8.5
 # (MIMIR_PACKAGE=<tar.xz> MIMIR_SHA256=<sum>: a local build of that version instead)
 # Input method: fcitx5 (X11 programs through its GTK module and XIM, Wayland
 # programs through syluxium-wayland-host) with Pinyin (Chinese), Anthy
