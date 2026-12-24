@@ -3,7 +3,7 @@ Name=Syluxium Dusk
 Comment=Syluxium's Dusk icons (tools/make-dusk-icons.py)
 Inherits=crystalsvg,Adwaita,hicolor
 DisplayDepth=32
-Directories=16x16/apps,22x22/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps
+Directories=16x16/apps,22x22/apps,24x24/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps
 
 [16x16/apps]
 Size=16
@@ -12,6 +12,11 @@ Type=Fixed
 
 [22x22/apps]
 Size=22
+Context=Applications
+Type=Fixed
+
+[24x24/apps]
+Size=24
 Context=Applications
 Type=Fixed
 

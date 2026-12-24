@@ -13,7 +13,7 @@ import sys
 from PIL import Image, ImageDraw
 
 SS = 8
-SIZES = (16, 22, 32, 48, 64, 128)
+SIZES = (16, 22, 24, 32, 48, 64, 128)
 GLASS = (18, 23, 54)
 CYAN = (111, 227, 240)
 PINK = (242, 154, 182)
@@ -169,6 +169,72 @@ def draw(name, p):
         p.line((18, 11), (18, 17))
         p.line((4, 17), (20, 17))
         p.line((10.5, 20), (13.5, 20))
+    # Start menu categories and the remaining settings pages
+    elif name in ("applications-development",):
+        p.line((8, 7), (3, 12), (8, 17))
+        p.line((16, 7), (21, 12), (16, 17))
+        p.line((13.5, 5), (10.5, 19))
+    elif name in ("applications-internet",):
+        p.circle(12, 12, 9)
+        p.line((3, 12), (21, 12))
+        p.arc(12, 12, 4.5, 9, 0, 360)
+    elif name in ("preferences-desktop",):
+        p.circle(12, 12, 3)
+        for a in range(0, 360, 45):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            p.line((12 + 6.5 * c, 12 + 6.5 * s), (12 + 9.5 * c, 12 + 9.5 * s))
+    elif name in ("applications-other",):
+        for x, y in ((3.5, 3.5), (13.5, 3.5), (3.5, 13.5), (13.5, 13.5)):
+            p.rect(x, y, x + 7, y + 7, 1.5)
+    elif name in ("applications-system", "preferences-desktop-display", "video-display"):
+        p.rect(3, 4, 21, 16, 2)
+        p.line((8, 20), (16, 20))
+        p.line((12, 16), (12, 20))
+    elif name in ("applications-games",):
+        p.rect(2.5, 7, 21.5, 18, 4)
+        p.line((7, 10.5), (7, 14.5))
+        p.line((5, 12.5), (9, 12.5))
+        p.circle(15.5, 11.5, 0.8, fill=True)
+        p.circle(18, 13.5, 0.8, fill=True)
+    elif name in ("applications-graphics", "preferences-desktop-theme"):
+        p.arc(12, 12, 9, 9, 30, 330)
+        p.line((19.8, 7.5), (16.5, 9.8), (16.5, 14.2), (19.8, 16.5))
+        for x, y in ((8, 9), (12.5, 6.8), (7.5, 14), (11.5, 17.2)):
+            p.circle(x, y, 1.2, fill=True)
+    elif name in ("applications-multimedia", "syluxium-mediaplayer"):
+        p.rect(3, 4, 21, 20, 2)
+        p.line((9.5, 8.5), (16, 12), (9.5, 15.5), (9.5, 8.5))
+    elif name in ("applications-accessories", "applications-utilities"):
+        p.circle(7, 17.5, 2.5)
+        p.circle(17, 17.5, 2.5)
+        p.line((8.8, 15.8), (16.5, 4))
+        p.line((15.2, 15.8), (7.5, 4))
+    elif name in ("preferences-system-time",):
+        p.circle(12, 12, 9)
+        p.line((12, 6.5), (12, 12), (15.5, 14.5))
+    elif name in ("utilities-system-monitor",):
+        p.line((3, 20), (21, 20))
+        p.line((6.5, 16), (6.5, 11))
+        p.line((12, 16), (12, 5))
+        p.line((17.5, 16), (17.5, 8))
+    elif name in ("syluxium-email", "internet-mail", "kmail"):
+        p.rect(3, 5.5, 21, 18.5, 2)
+        p.line((3.5, 6.5), (12, 13), (20.5, 6.5))
+    elif name in ("syluxium-wine",):
+        p.line((7, 3), (17, 3), (17, 8))
+        p.arc(12, 8, 5, 6, 0, 180)
+        p.line((7, 3), (7, 8))
+        p.line((12, 14), (12, 20))
+        p.line((8, 20.5), (16, 20.5))
+    elif name in ("syluxium-magnifier", "kmag"):
+        p.circle(10, 10, 6.5)
+        p.line((14.8, 14.8), (20.5, 20.5))
+    elif name in ("syluxium-osk", "kvkbd"):
+        p.rect(2.5, 6, 21.5, 18, 2)
+        for y in (9.5, 12.5):
+            for x in (6, 9.5, 13, 16.5):
+                p.circle(x, y, 0.6, fill=True)
+        p.line((8, 15.5), (16, 15.5))
 
 
 ICONS = {
@@ -190,6 +256,14 @@ ICONS = {
     "android": CYAN, "syluxium-android": CYAN, "waydroid": CYAN,
     # Xfce's names for the same things
     "org.xfce.thunar": CYAN, "thunar": CYAN, "system-file-manager": CYAN, "org.xfce.settings.manager": CYAN,
+    # Start menu categories, settings pages, the Trinity programs' entries
+    "applications-development": LAV, "applications-internet": CYAN, "preferences-desktop": CYAN,
+    "applications-other": CYAN, "applications-system": CYAN, "applications-games": PINK,
+    "applications-graphics": PINK, "applications-multimedia": GOLD, "applications-accessories": CYAN,
+    "applications-utilities": CYAN, "preferences-system-time": CYAN, "preferences-desktop-display": CYAN,
+    "video-display": CYAN, "preferences-desktop-theme": LAV, "utilities-system-monitor": CYAN,
+    "syluxium-email": GOLD, "internet-mail": GOLD, "kmail": GOLD, "syluxium-mediaplayer": GOLD,
+    "syluxium-wine": PINK, "syluxium-magnifier": CYAN, "kmag": CYAN, "syluxium-osk": CYAN, "kvkbd": CYAN,
 }
 COLOR_OVERRIDE = {"folder_wordprocessing": CYAN}  # documents folder: cyan like the mockup's folders
 
