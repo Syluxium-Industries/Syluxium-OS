@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=E-mail
+GenericName=E-mail
+Comment=Read, write and send e-mail (KMail)
+Exec=/opt/trinity/bin/kmail %u
+Icon=syluxium-email
+Keywords=Mail;KMail;Message;
+MimeType=x-scheme-handler/mailto;message/rfc822;
+Categories=Qt;TDE;Network;Email;

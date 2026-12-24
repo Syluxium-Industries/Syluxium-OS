@@ -19,7 +19,14 @@ HIDE = {"kcalc.desktop", "kolourpaint.desktop", "KCharSelect.desktop", "ksnapsho
         # Snipping Tool, Code Editor, Terminal; Thunar stays: a Start menu favourite)
         "galculator.desktop", "com.github.maoschanz.drawing.desktop", "gucharmap.desktop",
         "xfce4-screenshooter.desktop", "org.xfce.mousepad.desktop", "xfce4-terminal.desktop",
-        "yad-icon-browser.desktop"}
+        "yad-icon-browser.desktop",
+        # Debian's plain xterm entries (Terminal is xfce4-terminal), GParted's
+        # own entry (Disk Management runs it as administrator), foot's server
+        # and client (the Wayland terminal itself stays), Fcitx's own entries
+        # (it starts with the session; its "configuration tool" is only a
+        # folder in Files without the Qt tool).
+        "debian-xterm.desktop", "debian-uxterm.desktop", "gparted.desktop", "foot-server.desktop",
+        "footclient.desktop", "org.fcitx.Fcitx5.desktop", "fcitx5-configtool.desktop"}
 
 
 def main(root):

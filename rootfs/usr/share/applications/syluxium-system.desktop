@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=System
-GenericName=System
+Name=System Properties
+GenericName=System Properties
+Keywords=About;Version;Computer;Processor;Memory;Graphics;
 Comment=Your computer: Syluxium version, processor, memory, graphics and storage
 Exec=syluxium-system
 Icon=computer

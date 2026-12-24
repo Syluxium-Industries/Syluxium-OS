@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+GenericName=Media Player
+Comment=Play videos, music, DVDs and CDs (Kaffeine)
+Exec=/opt/trinity/bin/kaffeine %U
+Icon=syluxium-mediaplayer
+Keywords=Video;Music;Movie;DVD;Kaffeine;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/ogg;video/x-flv;video/x-ms-wmv;audio/mpeg;audio/mp4;audio/x-wav;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-ms-wma;audio/aac;x-content/video-dvd;x-content/audio-cdda;
+Categories=Qt;TDE;AudioVideo;Audio;Video;Player;

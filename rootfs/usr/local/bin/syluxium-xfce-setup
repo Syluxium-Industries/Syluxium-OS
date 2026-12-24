@@ -40,7 +40,11 @@ if [ ! -f "$DONE" ]; then
         src=/usr/share/applications/$app.desktop
         [ -f "$src" ] || continue
         dst="$DESK/$app.desktop"
-        [ "$app" = mimir ] && sed 's/^Name=.*/Name=Web/;/^Name\[/d' "$src" > "$dst" || cp "$src" "$dst"
+        case $app in
+            mimir) sed 's/^Name=.*/Name=Web/;/^Name\[/d' "$src" > "$dst" ;;
+            syluxium-system) sed 's/^Name=.*/Name=System/;/^Name\[/d' "$src" > "$dst" ;;
+            *) cp "$src" "$dst" ;;
+        esac
         chmod +x "$dst"
     done
 fi

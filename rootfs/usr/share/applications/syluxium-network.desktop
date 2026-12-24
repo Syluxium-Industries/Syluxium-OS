@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Network
-Comment=Network places and remote computers
+Comment=This computer's network connections and IP addresses
 Exec=syluxium-open network
 Icon=network
 Terminal=false
