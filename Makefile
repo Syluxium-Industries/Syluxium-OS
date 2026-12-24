@@ -134,6 +134,8 @@ DEBIAN_PKGS  += chrony xfce4-screensaver ristretto
 # On-Screen Keyboard: Onboard (~29 MB with iso-codes, its keyboard layout
 # names); its word suggestions (onboard-data, ~20 MB) are left out.
 DEBIAN_PKGS  += onboard
+# lsb_release (Synaptic and other programs ask it which system this is; 17 KB).
+DEBIAN_PKGS  += lsb-release
 # Task Manager's window list in the Wayland shell (Xfce's window library from Python).
 DEBIAN_PKGS  += gir1.2-libxfce4windowing-0.0
 # Wayland programs in the Xfce desktop (syluxium-wayland-host): foot (a
