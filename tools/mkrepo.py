@@ -124,6 +124,19 @@ def extras(repo, gnupghome, key):
     pub = subprocess.run(["gpg", "--batch", "--export"] + ([key] if key else []), check=True,
                          capture_output=True, env=env).stdout
     open(os.path.join(repo, "syluxium-archive-keyring.gpg"), "wb").write(pub)
+    # The web server (Apache): indexes are never cached (systems see a fix
+    # at once); packages, whose names change with each version, for a year.
+    open(os.path.join(repo, ".htaccess"), "w").write(
+        "<IfModule mod_headers.c>\n"
+        "  <FilesMatch \"^(InRelease|Release|Release\\.gpg|Packages(\\.gz|\\.xz)?)$\">\n"
+        "    Header set Cache-Control \"no-cache\"\n"
+        "  </FilesMatch>\n"
+        "  <FilesMatch \"\\.deb$\">\n"
+        "    Header set Cache-Control \"public, max-age=31536000, immutable\"\n"
+        "  </FilesMatch>\n"
+        "</IfModule>\n"
+        "AddType application/vnd.debian.binary-package .deb\n"
+        "AddType application/pgp-keys .gpg\n")
 
 
 def sign(repo, gnupghome, key):

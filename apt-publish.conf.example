@@ -1,0 +1,7 @@
+# Copy to apt-publish.conf (git-ignored) and fill in from IONOS:
+# Hosting → your contract → SFTP & SSH. The same account as the website.
+SFTP_HOST=access-XXXXXXXXXX.webspace-host.com
+SFTP_USER=uXXXXXXXX
+# The repository's folder: os.syluxium.com/apt (the site's own deploy leaves it alone).
+REMOTE_DIR=os/public/apt
+SSH_KEY=~/.ssh/syluxium_deploy

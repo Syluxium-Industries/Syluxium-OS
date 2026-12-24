@@ -294,7 +294,7 @@ OBJS     := $(CXX_SRCS:%.cpp=$(OBJDIR)/%.cpp.o) $(ASM_SRCS:%.S=$(OBJDIR)/%.S.o) 
             $(UACPI_SRCS:%.c=$(OBJDIR)/%.c.o)
 DEPS     := $(OBJS:.o=.d)
 
-.PHONY: all kernel image release repo initramfs rootdisk run run-uefi debug clean distclean deps
+.PHONY: all kernel image release repo publish-repo initramfs rootdisk run run-uefi debug clean distclean deps
 
 all: image
 
@@ -309,6 +309,9 @@ APT_REPO    ?= /run/media/sylux/Games1/Syluxium OS/apt-repo
 APT_SIGNING ?= /run/media/sylux/Games1/Syluxium OS/apt-signing/gnupg
 repo: $(ROOTFS_DONE)
 	@python3 tools/mkrepo.py --repo "$(APT_REPO)" --gnupghome "$(APT_SIGNING)" --add os $(DEBS)/*.deb
+# Upload it to os.syluxium.com/apt (apt-publish.conf).
+publish-repo:
+	@tools/publish-repo.sh "$(APT_REPO)"
 
 release: $(IMAGE).xz
 $(IMAGE).xz: $(IMAGE)
