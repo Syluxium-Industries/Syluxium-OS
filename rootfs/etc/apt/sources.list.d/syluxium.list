@@ -1,0 +1,3 @@
+# Syluxium's own packages (the system's scripts, programs and Dusk look):
+# their fixes arrive through Syluxium Update like Debian's.
+deb [signed-by=/usr/share/keyrings/syluxium-archive-keyring.gpg] https://os.syluxium.com/apt stable os

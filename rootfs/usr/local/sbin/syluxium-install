@@ -208,7 +208,7 @@ if [ -n "$REMOVE" ]; then
     installed=$(chroot "$TARGET" dpkg-query -W -f '${binary:Package}\n' $REMOVE 2>/dev/null | tr '\n' ' ')
     # Never let a removal take the desktop with it: simulate first, and keep
     # everything if apt would also remove one of these.
-    protected=" lightdm lightdm-gtk-greeter tdelibs14-trinity xserver-xorg-core xinit python3 python3-gi apt dpkg bash sudo login passwd "
+    protected=" syluxium-base syluxium-desktop syluxium-tools syluxium-archive-keyring lightdm lightdm-gtk-greeter tdelibs14-trinity xserver-xorg-core xinit python3 python3-gi apt dpkg bash sudo login passwd "
     if [ -n "$installed" ]; then
         would=$(chroot "$TARGET" apt-get -s -q --no-download purge $installed 2>/dev/null | awk '$1 == "Purg" || $1 == "Remv" {print $2}')
         blocked=

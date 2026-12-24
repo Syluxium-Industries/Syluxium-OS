@@ -294,13 +294,22 @@ OBJS     := $(CXX_SRCS:%.cpp=$(OBJDIR)/%.cpp.o) $(ASM_SRCS:%.S=$(OBJDIR)/%.S.o) 
             $(UACPI_SRCS:%.c=$(OBJDIR)/%.c.o)
 DEPS     := $(OBJS:.o=.d)
 
-.PHONY: all kernel image release initramfs rootdisk run run-uefi debug clean distclean deps
+.PHONY: all kernel image release repo initramfs rootdisk run run-uefi debug clean distclean deps
 
 all: image
 
 kernel: $(KERNEL)
 image: $(IMAGE)
 # The download: the image compressed with xz, with its SHA-256.
+# Syluxium Industries' apt repository (os.syluxium.com/apt): the packages
+# above in its "os" component, signed with the key kept off this repository
+# (APT_SIGNING). APT_REPO is the master copy the web server mirrors.
+DEBS        := $(BUILD)/debs
+APT_REPO    ?= /run/media/sylux/Games1/Syluxium OS/apt-repo
+APT_SIGNING ?= /run/media/sylux/Games1/Syluxium OS/apt-signing/gnupg
+repo: $(ROOTFS_DONE)
+	@python3 tools/mkrepo.py --repo "$(APT_REPO)" --gnupghome "$(APT_SIGNING)" --add os $(DEBS)/*.deb
+
 release: $(IMAGE).xz
 $(IMAGE).xz: $(IMAGE)
 	@echo "  XZ    $@"
@@ -634,7 +643,7 @@ $(WINE_I386_STAMP): tools/debian-fetch.py Makefile
 	@python3 tools/debian-fetch.py --arch i386 --suite $(DEBIAN_SUITE) --out $(WINE_I386_ROOT) --cache deps/debian --no-deps libwine
 	@touch $@
 
-$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh tools/install-mimir.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
+$(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py tools/mkdeb.py tools/syluxium-packages.py $(DEBIAN_CONFIGURED) tools/merge-accounts.py tools/mkfontdir.py tools/debrand-tde.py tools/syluxium_names.py tools/run-triggers.sh tools/wine-setup.sh tools/wine-prefix-links.py tools/install-appimage.sh tools/fetch-liquidframes.sh tools/install-mimir.sh $(DEBIAN_STAMP) $(DEBIAN_I386_STAMP) $(WINE_I386_STAMP) $(FIRMWARE_STAMP) $(USER_PROGS) $(USER32_PROGS) $(WIN_PROGS) $(WHOST) $(shell find rootfs -type f 2>/dev/null) $(shell find rootfs -type d 2>/dev/null) Makefile
 	@echo "  ROOT  $(ROOTFS)"
 	@rm -rf $(ROOTFS)
 	@cp -a $(DEBIAN_ROOT) $(ROOTFS)
@@ -656,6 +665,10 @@ $(ROOTFS_DONE): $(PICKER) tools/mkinitrd.py $(DEBIAN_CONFIGURED) tools/merge-acc
 	@for prog in $(DEBIAN_I386_PROGS); do cp $(DEBIAN_I386_ROOT)/usr/bin/$$prog $(ROOTFS)/usr/bin/$$prog-i386; done
 	@cp -r --remove-destination rootfs/. $(ROOTFS)/
 	@python3 tools/merge-accounts.py $(ROOTFS) $(DEBIAN_ROOT)
+	@# Syluxium's own files as packages (syluxium-base, -desktop, -tools, the
+	@# repository key): dpkg owns them, so Syluxium Update can update them.
+	@python3 tools/syluxium-packages.py build --out $(DEBS) --debian-root $(DEBIAN_ROOT)
+	@python3 tools/syluxium-packages.py register --debs $(DEBS) --root $(ROOTFS) --debian-root $(DEBIAN_ROOT)
 	@# Permissions the copy above doesn't carry: root's home folder and the
 	@# sudo rules are root's only.
 	@chmod 700 $(ROOTFS)/root

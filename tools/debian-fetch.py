@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 MIRROR = "https://deb.debian.org/debian"
@@ -199,12 +200,19 @@ def download(index: dict, name: str, cache: str) -> str:
     fields = index["packages"][name]
     filename = fields["Filename"]
     dest = os.path.join(cache, os.path.basename(filename))
-    if not os.path.exists(dest):
-        print(f"  downloading {name} {fields['Version']}", file=sys.stderr)
-        fetch(f"{fields['_base']}/{filename}", dest)
-    digest = hashlib.sha256(open(dest, "rb").read()).hexdigest()
-    if digest != fields["SHA256"]:
+    # (a mirror caught mid-update now and then serves another copy: up to
+    # three downloads before giving up)
+    for attempt in range(3):
+        if not os.path.exists(dest):
+            print(f"  downloading {name} {fields['Version']}", file=sys.stderr)
+            fetch(f"{fields['_base']}/{filename}", dest)
+        digest = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+        if digest == fields["SHA256"]:
+            break
         os.remove(dest)
+        print(f"  {name}: SHA256 mismatch, downloading again", file=sys.stderr)
+        time.sleep(5)
+    else:
         sys.exit(f"SHA256 mismatch for {name}: refusing to use it")
     return dest
 

@@ -28,7 +28,7 @@ SECONDS_TO_RUN=${2:-8}
 LABEL=${3:-}
 ARCHIVE=smoke
 OUT=build/smoke
-IMAGE=build/syluxium.img
+IMAGE=${IMAGE:-build/syluxium.img}   # (IMAGE=<file>: another image, e.g. a released one)
 OVMF=${OVMF:-/usr/share/edk2/x64/OVMF_CODE.4m.fd}
 
 mkdir -p "$OUT"
