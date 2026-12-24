@@ -1,4 +1,9 @@
 #!/bin/sh
 # Event Viewer (Trinity's KSystemlog): the system's logs are root's only, so
 # it runs as root after the administrator's password.
-exec syluxium-sudo --why "Event Viewer reads the system's logs, which only administrators may see." /opt/trinity/bin/ksystemlog "$@"
+# As root it gets root's own runtime folder and ICE authority file: Trinity
+# keeps ICEauthority in XDG_RUNTIME_DIR, and lock files root left in the
+# user's /run/user/<uid> stopped the user's own Trinity programs (E-mail,
+# Media Player, Magnifier) from starting until the next boot.
+exec syluxium-sudo --why "Event Viewer reads the system's logs, which only administrators may see." \
+    sh -c 'mkdir -p -m 700 /run/user/0 && exec env XDG_RUNTIME_DIR=/run/user/0 ICEAUTHORITY=/root/.ICEauthority /opt/trinity/bin/ksystemlog "$@"' ksystemlog "$@"

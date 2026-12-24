@@ -1,4 +1,9 @@
 #!/bin/sh
 # User Accounts (Trinity's KUser): adds, removes and changes the computer's
 # accounts, so it runs as root after the administrator's password.
-exec syluxium-sudo --why "User Accounts changes the accounts on this computer." /opt/trinity/bin/kuser "$@"
+# As root it gets root's own runtime folder and ICE authority file: Trinity
+# keeps ICEauthority in XDG_RUNTIME_DIR, and lock files root left in the
+# user's /run/user/<uid> stopped the user's own Trinity programs (E-mail,
+# Media Player, Magnifier) from starting until the next boot.
+exec syluxium-sudo --why "User Accounts changes the accounts on this computer." \
+    sh -c 'mkdir -p -m 700 /run/user/0 && exec env XDG_RUNTIME_DIR=/run/user/0 ICEAUTHORITY=/root/.ICEauthority /opt/trinity/bin/kuser "$@"' kuser "$@"
