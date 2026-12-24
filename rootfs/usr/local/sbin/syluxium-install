@@ -178,6 +178,34 @@ if [ -n "$TIMEZONE" ] && [ -f "/usr/share/zoneinfo/$TIMEZONE" ]; then
     ln -sfn "/usr/share/zoneinfo/$TIMEZONE" "$TARGET/etc/localtime"
     echo "$TIMEZONE" > "$TARGET/etc/timezone"
 fi
+# Windows on this computer (on any disk; what the erase mode wiped is gone
+# by now): Windows keeps the hardware clock in local time, so Syluxium does
+# too (/etc/adjtime: LOCAL), or each system would set the other's clock off
+# by the time zone's offset. Found by Windows' boot manager on an EFI
+# partition, or its system folder or boot manager on an NTFS partition.
+windows_found() {
+    mnt=$(mktemp -d)
+    lsblk -lnpo NAME,FSTYPE 2>/dev/null | while read -r dev fs; do
+        case "$fs" in vfat|ntfs) ;; *) continue ;; esac
+        # (already mounted, e.g. the EFI partition shared with Windows: look there)
+        dir=$(findmnt -nfo TARGET --source "$dev" 2>/dev/null) own=
+        if [ -z "$dir" ]; then
+            mount -o ro "$dev" "$mnt" 2>/dev/null || mount -t ntfs3 -o ro "$dev" "$mnt" 2>/dev/null || continue
+            dir=$mnt own=1
+        fi
+        found=
+        for f in EFI/Microsoft/Boot/bootmgfw.efi Windows/System32 bootmgr; do
+            [ -e "$dir/$f" ] && found=1
+        done
+        [ -n "$own" ] && umount "$mnt" 2>/dev/null
+        [ -n "$found" ] && { echo yes; break; }
+    done
+    rmdir "$mnt" 2>/dev/null
+}
+if [ "$(windows_found)" = yes ]; then
+    printf '0.0 0 0.0\n0\nLOCAL\n' > "$TARGET/etc/adjtime"
+    echo "[install] Windows found on this computer: the hardware clock stays in local time"
+fi
 if [ -n "$KEYBOARD" ]; then
     echo "$KEYBOARD" | grep -Eq '^[a-z]{2,8}(\([a-z0-9_]+\))?$' || { echo "invalid keyboard layout: $KEYBOARD" >&2; exit 2; }
     layout=${KEYBOARD%%(*} variant=

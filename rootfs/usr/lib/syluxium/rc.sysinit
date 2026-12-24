@@ -289,18 +289,32 @@ step "network" "Starting the network"
 # found; emptying the file here left the machine without DNS until a renewal)
 [ -e /run/resolv.conf ] || cat /run/syluxium-dns/* > /run/resolv.conf 2>/dev/null || : > /run/resolv.conf
 syluxium-netconfig apply > /var/log/syluxium-netconfig.log 2>&1 &
+# ---- the hardware clock: kept in UTC (Linux's way), or in local time on
+# computers that also run Windows, which keeps it in local time (the
+# installer writes LOCAL to /etc/adjtime when it finds Windows). The kernel
+# read it as UTC at boot: for local time, --systz corrects the system time by
+# the zone's offset and makes the kernel's later writes keep local time. ----
+[ -e /etc/localtime ] || ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+if grep -qx LOCAL /etc/adjtime 2>/dev/null; then
+    busybox hwclock --systz -l 2>/dev/null
+fi
 # ---- network time: chronyd sets the clock from Debian's NTP pool as soon
 # as there's a connection (it keeps trying until then) and keeps it right;
-# it also keeps the computer's hardware clock in step (rtcsync). Boot option
-# "nontp" leaves it off. ----
+# on an installed system it also keeps the hardware clock in step (rtcsync).
+# The live stick never writes the hardware clock: the computer may run
+# Windows, whose clock would then be off by the time zone's offset. Boot
+# option "nontp" leaves it off. ----
 if [ -x /usr/sbin/chronyd ] && ! grep -qw nontp /proc/cmdline; then
     mkdir -p /var/lib/chrony /var/log/chrony
     chown _chrony:_chrony /var/lib/chrony /var/log/chrony 2>/dev/null
-    chronyd -F 1 > /var/log/syluxium-chrony.log 2>&1
+    conf=/etc/chrony/chrony.conf
+    if grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline; then
+        sed '/^rtcsync/d' /etc/chrony/chrony.conf > /run/chrony-live.conf && conf=/run/chrony-live.conf
+    fi
+    chronyd -F 1 -f "$conf" > /var/log/syluxium-chrony.log 2>&1
 fi
 
-# ---- clock zone, random seed, user runtime dirs ----
-[ -e /etc/localtime ] || ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+# ---- random seed, user runtime dirs ----
 chmod 1777 /tmp
 # ---- housekeeping (daily and weekly jobs, log size) for as long as the
 # computer is on ----
