@@ -44,10 +44,10 @@ CSS = b"""
 SOFTWARE = [
     ("Firefox", "A second web browser (Mimir is the main one).", "firefox-esr", True),
     ("Windows programs (Wine)", "Run many Windows programs.", "wine wine64 libwine fonts-wine", True),
-    ("E-mail and notes", "KMail and KNotes.", "kmail-trinity knotes-trinity", True),
-    ("Media player", "Kaffeine plays music, videos and DVDs.", "kaffeine-trinity", True),
-    ("Programmer's text editor", "Mousepad, with syntax highlighting.", "mousepad", True),
-    ("Partition editor", "GParted, for disks and USB sticks.", "gparted", True),
+    ("E-mail", "KMail reads, writes and sends e-mail.", "kmail-trinity knotes-trinity", True),
+    ("Media Player", "Kaffeine plays music, videos and DVDs.", "kaffeine-trinity", True),
+    ("Code Editor", "Mousepad, a text editor with syntax highlighting.", "mousepad", True),
+    ("Disk Management", "GParted, for partitioning disks and USB sticks.", "gparted", True),
     ("Magnifier and on-screen keyboard", "Accessibility tools.", "kmag-trinity kvkbd-trinity", True),
 ]
 
@@ -521,8 +521,8 @@ class Installer:
         hint.set_margin_start(26)
         box.pack_start(hint, False, False, 0)
         box.pack_start(Gtk.Separator(), False, False, 6)
-        box.pack_start(S.label("Included programs (untick what you don't need; you can add them later from the App "
-                               "Store):", wrap=True), False, False, 0)
+        box.pack_start(S.label("Included programs (untick what you don't need; you can add them later with "
+                               "Synaptic Package Manager):", wrap=True), False, False, 0)
         grid = Gtk.Grid(column_spacing=24, row_spacing=6)
         self.soft = []
         for i, (name, desc, pkgs, default) in enumerate(SOFTWARE):
