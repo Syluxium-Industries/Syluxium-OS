@@ -45,6 +45,17 @@ USER_THEMES = os.path.expanduser("~/.local/share/themes")
 GTK_SETTINGS = os.path.expanduser("~/.config/gtk-3.0/settings.ini")
 ACCENT, ACCENT_RGB, ACCENT_HOVER = "#6fe3f0", "111, 227, 240", "#9cecf5"
 GLASS = (18 / 255, 23 / 255, 54 / 255)  # the Dusk taskbar's navy
+# The chosen wallpaper: an accent-coloured frame around its picture (the
+# theme's selection would fill the whole cell with the accent).
+WALLPAPER_CSS = b"""
+.wallpapers flowboxchild { padding: 2px; border: 2px solid transparent; border-radius: 6px;
+                           background: none; outline: none; }
+.wallpapers flowboxchild:hover { border-color: alpha(@theme_selected_bg_color, 0.45); }
+.wallpapers flowboxchild:selected, .wallpapers flowboxchild:selected:backdrop {
+    background: none; border-color: @theme_selected_bg_color; }
+.wallpapers flowboxchild:focus { border-color: alpha(@theme_selected_bg_color, 0.7); }
+.wallpapers flowboxchild:selected:focus { border-color: @theme_selected_bg_color; }
+"""
 
 
 def read():
@@ -334,13 +345,18 @@ class Personalize:
         flow = Gtk.FlowBox(max_children_per_line=5, selection_mode=Gtk.SelectionMode.SINGLE,
                            column_spacing=8, row_spacing=8)
         flow.connect("child-activated", self.on_wallpaper)
+        flow.get_style_context().add_class("wallpapers")
+        css = Gtk.CssProvider()
+        css.load_from_data(WALLPAPER_CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.thumbs = {}
         for path in self.wallpapers()[:40]:
             try:
                 pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 120, 68, False)
             except GLib.Error:
                 continue
-            child = Gtk.FlowBoxChild()
+            child = Gtk.FlowBoxChild(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
             child.add(Gtk.Image.new_from_pixbuf(pb))
             child.set_tooltip_text(os.path.basename(path))
             child.path = path
