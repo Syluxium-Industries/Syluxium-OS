@@ -70,11 +70,11 @@ WIN_PROGS     := $(TESTS_DIR)/winhello64.exe $(TESTS_DIR)/winhello32.exe $(TESTS
 # Official Debian packages (and their dependencies) that make up the userland.
 DEBIAN_SUITE := trixie
 # Trinity apps kept in the Xfce desktop (Trinity's own Debian repository):
-# E-mail (KMail), the media player (Kaffeine), Magnifier, On-Screen Keyboard
-# and User Accounts. Trinity's desktop itself (login screen,
-# panel, window manager, the "Classic" session) is not part of Syluxium.
+# E-mail (KMail), the media player (Kaffeine), Magnifier and User Accounts.
+# Trinity's desktop itself (login screen, panel, window manager, the
+# "Classic" session) is not part of Syluxium.
 TRINITY_REPO := https://mirror.ppa.trinitydesktop.org/trinity/deb/trinity-r14.1.x|trixie|main,deps
-TRINITY_PKGS := dbus kmail-trinity kaffeine-trinity kmag-trinity kvkbd-trinity kuser-trinity \
+TRINITY_PKGS := dbus kmail-trinity kaffeine-trinity kmag-trinity kuser-trinity \
                 tde-style-qtcurve-trinity
 DEBIAN_PKGS  := bash busybox hello ncurses-base pciutils pci.ids netbase alsa-utils xserver-xorg-core xserver-xorg-video-fbdev xserver-xorg-input-evdev xinit x11-xserver-utils x11-xkb-utils xterm twm xfonts-base sudo libpam-runtime libpam-modules login fdisk e2fsprogs dosfstools xdotool firefox-esr \
                 wine wine64 iw wpasupplicant wireless-regdb hostapd fonts-wine xcape gparted python3 python3-gi python3-gi-cairo fonts-inter xwayland libwlroots-0.18 gir1.2-gtk-3.0 librsvg2-common cups cups-bsd dpkg apt debconf libc-bin coreutils trinity-keyring ca-certificates \
@@ -128,6 +128,9 @@ DEBIAN_PKGS  += xfce4-terminal galculator drawing gucharmap xfce4-screenshooter 
 # locked before sleep) and an image viewer (Ristretto, for double-clicked
 # pictures).
 DEBIAN_PKGS  += chrony xfce4-screensaver ristretto
+# On-Screen Keyboard: Onboard (~29 MB with iso-codes, its keyboard layout
+# names); its word suggestions (onboard-data, ~20 MB) are left out.
+DEBIAN_PKGS  += onboard
 # Task Manager's window list in the Wayland shell (Xfce's window library from Python).
 DEBIAN_PKGS  += gir1.2-libxfce4windowing-0.0
 # Wayland programs in the Xfce desktop (syluxium-wayland-host): foot (a

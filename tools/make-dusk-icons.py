@@ -229,7 +229,7 @@ def draw(name, p):
     elif name in ("syluxium-magnifier", "kmag"):
         p.circle(10, 10, 6.5)
         p.line((14.8, 14.8), (20.5, 20.5))
-    elif name in ("syluxium-osk", "kvkbd"):
+    elif name in ("syluxium-osk", "onboard"):
         p.rect(2.5, 6, 21.5, 18, 2)
         for y in (9.5, 12.5):
             for x in (6, 9.5, 13, 16.5):
@@ -263,7 +263,7 @@ ICONS = {
     "applications-utilities": CYAN, "preferences-system-time": CYAN, "preferences-desktop-display": CYAN,
     "video-display": CYAN, "preferences-desktop-theme": LAV, "utilities-system-monitor": CYAN,
     "syluxium-email": GOLD, "internet-mail": GOLD, "kmail": GOLD, "syluxium-mediaplayer": GOLD,
-    "syluxium-wine": PINK, "syluxium-magnifier": CYAN, "kmag": CYAN, "syluxium-osk": CYAN, "kvkbd": CYAN,
+    "syluxium-wine": PINK, "syluxium-magnifier": CYAN, "kmag": CYAN, "syluxium-osk": CYAN, "onboard": CYAN,
 }
 COLOR_OVERRIDE = {"folder_wordprocessing": CYAN}  # documents folder: cyan like the mockup's folders
 

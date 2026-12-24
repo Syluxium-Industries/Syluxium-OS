@@ -48,7 +48,7 @@ SOFTWARE = [
     ("Media Player", "Kaffeine plays music, videos and DVDs.", "kaffeine-trinity", True),
     ("Code Editor", "Mousepad, a text editor with syntax highlighting.", "mousepad", True),
     ("Disk Management", "GParted, for partitioning disks and USB sticks.", "gparted", True),
-    ("Magnifier and on-screen keyboard", "Accessibility tools.", "kmag-trinity kvkbd-trinity", True),
+    ("Magnifier and on-screen keyboard", "Accessibility tools.", "kmag-trinity onboard onboard-common", True),
 ]
 
 SLIDES = [

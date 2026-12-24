@@ -26,7 +26,9 @@ HIDE = {"kcalc.desktop", "kolourpaint.desktop", "KCharSelect.desktop", "ksnapsho
         # (it starts with the session; its "configuration tool" is only a
         # folder in Files without the Qt tool).
         "debian-xterm.desktop", "debian-uxterm.desktop", "gparted.desktop", "foot-server.desktop",
-        "footclient.desktop", "org.fcitx.Fcitx5.desktop", "fcitx5-configtool.desktop"}
+        "footclient.desktop", "org.fcitx.Fcitx5.desktop", "fcitx5-configtool.desktop",
+        # Onboard's own entry (On-Screen Keyboard starts it)
+        "onboard.desktop"}
 
 
 def main(root):

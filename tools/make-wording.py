@@ -18,16 +18,13 @@ from syluxium_names import rename
 LANG = "en_SX"
 
 CATALOGS = {
-    # User Accounts (KUser), Magnifier, On-Screen Keyboard
+    # User Accounts (KUser), Magnifier
     "kuser": {
         "TDE User Manager": "User Accounts",
         "TDE User Editor": "User Accounts",
     },
     "kmag": {
         "Screen magnifier for the Trinity Desktop Environment (TDE)": "Enlarges part of the screen",
-    },
-    "kvkbd": {
-        "A virtual keyboard for TDE": "Type with the mouse or a touch screen",
     },
     # TDE's common strings (used by the programs below): "3:46 PM"
     "tdelibs": {
@@ -123,7 +120,6 @@ SCAN = {
     # The Trinity programs kept in the Xfce desktop (window titles, About boxes)
     "kuser": ["opt/trinity/bin/kuser"],
     "kmag": ["opt/trinity/bin/kmag"],
-    "kvkbd": ["opt/trinity/bin/kvkbd"],
 }
 
 

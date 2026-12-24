@@ -4,3 +4,9 @@
 [org.xfce.mousepad.preferences.view]
 color-scheme='syluxium-dusk'
 show-line-numbers=true
+
+# On-Screen Keyboard (Onboard): the dark Nightshade theme, and no icon in the
+# notification area (hidden, it is a button on the taskbar like any window).
+[org.onboard]
+theme='Nightshade'
+show-status-icon=false
