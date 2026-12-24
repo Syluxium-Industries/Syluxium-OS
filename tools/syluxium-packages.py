@@ -197,10 +197,13 @@ exit 0
 def depends_for(pkg, version):
     if pkg == "syluxium-base":
         return "syluxium-archive-keyring"
+    # (Debian packages Syluxium's files use that a system from an earlier
+    # version may not have yet: apt installs them along with the update)
     if pkg == "syluxium-desktop":
-        return f"syluxium-base (>= {version}), mimir"   # (the desktop's web browser)
+        return (f"syluxium-base (>= {version}), mimir, xdg-desktop-portal, xdg-desktop-portal-gtk, "
+                "onboard, yad")
     if pkg == "syluxium-tools":
-        return f"syluxium-base (>= {version})"
+        return f"syluxium-base (>= {version}), system-config-printer, lsb-release, yad, xdotool"
     return None
 
 
