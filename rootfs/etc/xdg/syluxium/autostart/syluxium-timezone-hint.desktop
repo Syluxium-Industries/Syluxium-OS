@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Time zone
+Comment=On the live stick, offers to set the time zone while the clock shows UTC
+Exec=syluxium-datetime --hint
+NoDisplay=true
+OnlyShowIn=XFCE;

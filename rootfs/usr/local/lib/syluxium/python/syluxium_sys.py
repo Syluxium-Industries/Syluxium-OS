@@ -315,6 +315,13 @@ class AdminRunner:
         if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
             self.password = ""
             return True
+        # The live stick's account has no password (sudo takes the empty
+        # one without asking; "sudo -n" doesn't try): no password window there.
+        if "root=LABEL=SYLUXLIVE" in open("/proc/cmdline").read().split() and \
+                subprocess.run(["sudo", "-S", "-k", "-p", "", "true"], input="\n", capture_output=True,
+                               text=True).returncode == 0:
+            self.password = ""
+            return True
         user = os.environ.get("USER") or os.environ.get("LOGNAME") or "you"
         for attempt in range(3):
             d = Gtk.Dialog(title="Administrator Permission", transient_for=self.parent, modal=True)

@@ -5,6 +5,8 @@
 #   syluxium-datetime                  graphical
 #   syluxium-datetime --zone Area/City set the time zone (administrator)
 #   syluxium-datetime --sync           set the clock from the Internet now (administrator)
+#   syluxium-datetime --choose         graphical, starting with the list of time zones
+#   syluxium-datetime --hint           live stick, at login: offer to set the time zone
 # The time zone is /etc/localtime (a link into /usr/share/zoneinfo) and
 # /etc/timezone, as on Debian; network time is chronyd (started at boot).
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -34,6 +36,21 @@ case "$1" in
     echo "$zone" > /etc/timezone
     exit 0
     ;;
+--hint)
+    # The live stick's clock starts out in UTC (the stick can't know where
+    # it is, and nothing asks the Internet). Once per boot, and only while
+    # the zone is still UTC, a notification offers the time zone list.
+    grep -qw "root=LABEL=SYLUXLIVE" /proc/cmdline || exit 0
+    case "$(current_zone)" in UTC|UCT|Universal|Zulu|Etc/UTC|Etc/UCT|Etc/Universal|Etc/Zulu) ;; *) exit 0 ;; esac
+    asked="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/syluxium-timezone-asked"
+    [ -e "$asked" ] && exit 0
+    touch "$asked" 2>/dev/null || exit 0
+    action=$(notify-send -a "$TITLE" -i preferences-system-time -t 60000 --wait \
+        -A "default=Set your time zone" -A "zone=Set your time zone" \
+        "The clock shows UTC time" "Set your time zone to see your local time." 2>/dev/null)
+    case "$action" in default|zone) exec "$0" --choose ;; esac
+    exit 0
+    ;;
 --sync)
     [ "$(id -u)" = 0 ] || exec syluxium-sudo --why "Setting the clock changes it for everyone on this computer." "$0" "$@"
     pidof chronyd > /dev/null || { echo "network time (chronyd) isn't running" >&2; exit 1; }
@@ -42,6 +59,8 @@ case "$1" in
     ;;
 esac
 
+# --choose: the time zone list first, then the window as usual.
+[ "$1" = --choose ] && first=2 || first=
 while :; do
     zone=$(current_zone)
     if pidof chronyd > /dev/null; then
@@ -53,20 +72,28 @@ while :; do
     else
         ntp="Off (boot option nontp, or chrony is not installed)"
     fi
-    dlg --image preferences-system-time --width 440 \
-        --text "<b>$(date '+%A, %-d %B %Y   %H:%M')</b>
+    if [ -n "$first" ]; then
+        r=$first first=
+    else
+        dlg --image preferences-system-time --width 440 \
+            --text "<b>$(date '+%A, %-d %B %Y   %H:%M')</b>
 
 Time zone: <b>$zone</b>
 Network time: $ntp
 
-Programs started from now on use a new time zone; the taskbar clock follows at the next login." \
-        --button "Change time zone:2" --button "Set the clock now:3" --button "Close:0"
-    case $? in
+Programs started from now on use a new time zone, and so does the taskbar clock." \
+            --button "Change time zone:2" --button "Set the clock now:3" --button "Close:0"
+        r=$?
+    fi
+    case $r in
     2)
         choice=$(zones | dlg --list --width 420 --height 520 --text "Choose the time zone (type to search):" \
             --search-column 1 --no-headers --column "Zone" --print-column 1 --separator "" \
             --button "Cancel:1" --button "OK:0")
-        [ -n "$choice" ] && [ "$choice" != "$zone" ] && "$0" --zone "$choice"
+        # (the taskbar's clock reads the zone when it starts: the taskbar
+        # restarts to show the new time)
+        [ -n "$choice" ] && [ "$choice" != "$zone" ] && "$0" --zone "$choice" &&
+            pgrep -x -u "$(id -u)" xfce4-panel > /dev/null && xfce4-panel -r 2>/dev/null
         ;;
     3)
         "$0" --sync || dlg --image dialog-warning --text "The clock couldn't be set from the Internet now. Is there a connection?" --button "OK:0"
