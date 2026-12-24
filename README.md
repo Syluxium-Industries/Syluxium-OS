@@ -3,7 +3,7 @@
 **A Linux-based operating system with its own desktop, apps and tools**, built on Debian and the
 Linux kernel, booted by [Limine](https://github.com/limine-bootloader/limine).
 
-> **Syluxium 3.1.0 "Lorry".** This is the new Linux-based Syluxium.
+> **Syluxium 3.1.1 "Lorry".** This is the new Linux-based Syluxium.
 >
 > Looking for the original Syluxium with its **own kernel written from scratch**? It lives on as Syluxium 1.0.0 "SpaceTrucker", the
 > [`experimental`](https://github.com/Syluxium-Industries/Syluxium-OS/tree/experimental) branch, for
@@ -34,11 +34,14 @@ Highlights:
   Manager (every Debian package, updates, software sources), Task Manager, Device Manager, Disk Management, recovery mode, and
   [LiquidFrames](https://liquidframes.syluxium.com) (frame generation for games) preinstalled.
 - **Mimir** as the web browser: [Mimir](https://mimir.syluxium.com), Syluxium Industries' open-source
-  browser, opens web links by default; Firefox is included as a second browser (and opens PDFs).
+  browser, opens web links and PDFs by default; Firefox is included as a second browser.
 - **Hardened**: a firewall that refuses unrequested incoming connections, hardened kernel settings and
   boot options, rarely used kernel modules blocked, the printing services confined by AppArmor, and an
   audit log of administrator commands. Kernel security updates install through Synaptic and start at
   the next boot (the previous kernel stays in the boot menu).
+- **Updates for Syluxium too**: Syluxium's own parts (system tools, installer, start-up scripts, the Dusk
+  look) update through Syluxium Update from Syluxium's signed apt repository
+  (https://os.syluxium.com/apt), like Debian's updates.
 - **Runs from a USB stick**: straight from the stick, collecting boot logs from every machine it's tried on;
   on first boot the system grows to fill the stick.
 
@@ -85,6 +88,9 @@ To boot real hardware, write the image to a USB stick
 partitions: the EFI partition (picker, Limine, the Linux kernel and initrd), SYLUXLOGS (one boot-log
 folder per boot and computer: send `syluxium-log.txt` when reporting a problem) and SYLUXLIVE (the
 system itself, ext4).
+
+Turn Secure Boot off in the computer's firmware settings before booting the stick: Syluxium's boot
+loader isn't signed.
 
 Boot menu (the picker on UEFI machines; **Esc** lists every entry as text):
 - **Syluxium**: the desktop
