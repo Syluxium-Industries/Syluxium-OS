@@ -98,7 +98,6 @@ Boot menu (the picker on UEFI machines; **Esc** lists every entry as text):
   instead of NVIDIA's driver)
 - **Text console**, **Recovery** (repair disks and packages, reset settings or passwords; an
   installed system asks for an administrator's password first)
-- **In memory**: the whole system loaded into RAM (for sticks whose ext4 partition is damaged)
 
 ## Layout
 
