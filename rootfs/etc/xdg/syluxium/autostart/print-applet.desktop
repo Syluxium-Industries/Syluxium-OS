@@ -1,0 +1,9 @@
+[Desktop Entry]
+# Syluxium: hides the printer package's print queue applet. It waits for
+# new USB printers announced by system-config-printer-udev (not installed)
+# and, running as the user, can't change printers without polkit;
+# Printers in the Start menu shows the print jobs.
+Type=Application
+Name=Print Queue Applet
+Exec=system-config-printer-applet
+Hidden=true

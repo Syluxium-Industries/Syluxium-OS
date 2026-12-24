@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Printers
-GenericName=Printers
-Comment=Add printers, see print jobs and set printing options (the CUPS printing system)
-Exec=mimir http://localhost:631/
-Icon=printer
-Categories=Settings;HardwareSettings;Printing;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;

@@ -1,0 +1,14 @@
+[Desktop Entry]
+# Syluxium: shadows Debian's own entry (same name, earlier in the search
+# path). Adding and changing printers needs root: without systemd-logind
+# polkit (cups-pk-helper) can't ask for the password, so syluxium-sudo does.
+Name=Printers
+GenericName=Printers
+Comment=Add printers, see print jobs and set printing options
+Exec=syluxium-sudo --why "Printers adds and changes the printers for everyone on this computer." system-config-printer
+Icon=printer
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;Printing;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+Keywords=printer;printing;print;queue;paper;ink;toner;cups;
+StartupNotify=true

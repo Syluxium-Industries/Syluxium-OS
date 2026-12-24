@@ -103,6 +103,9 @@ DEBIAN_PKGS  += b43-fwcutter
 # Accessories: WordPad (AbiWord, reads and writes .rtf/.doc/.odt), notify-send;
 # network printer discovery (mDNS: avahi-daemon, cups-browsed, .local names).
 DEBIAN_PKGS  += abiword libnotify-bin avahi-daemon avahi-utils cups-browsed libnss-mdns
+# Printers: Debian's printer window (system-config-printer, with python3-cups
+# and libhandy; ~8.6 MB), run as administrator from the Start menu.
+DEBIAN_PKGS  += system-config-printer
 # Xfce session: core (the Dusk desktop) and its login screen (LightDM with
 # its GTK greeter, in the Dusk look: /etc/lightdm).
 DEBIAN_PKGS  += lightdm lightdm-gtk-greeter
